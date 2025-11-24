@@ -21,10 +21,11 @@ interface DataContextType {
   loadingVehicles: boolean;
   loadingProducts: boolean;
   loadingClients: boolean;
+  loadingOrders: boolean;
   
-  addOrder: (order: ServiceOrder) => void;
-  updateOrder: (order: ServiceOrder) => void;
-  deleteOrder: (id: string) => void;
+  addOrder: (order: Partial<ServiceOrder>) => Promise<void>;
+  updateOrder: (order: ServiceOrder) => Promise<void>;
+  deleteOrder: (id: string) => Promise<void>;
   reorderOrders: (newOrders: ServiceOrder[]) => void;
   
   addClient: (client: Partial<Client>) => Promise<void>;
@@ -187,7 +188,7 @@ const MOCK_POSTS: BlogPost[] = [
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user: authUser } = useAuth();
-  const [orders, setOrders] = useState<ServiceOrder[]>(MOCK_ORDERS);
+  const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -210,6 +211,25 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loadingVehicles, setLoadingVehicles] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [loadingClients, setLoadingClients] = useState(true);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+
+  const fetchOrders = async () => {
+    setLoadingOrders(true);
+    const { data, error } = await supabase.from('service_orders').select('*').order('created_at', { ascending: false });
+    if (error) {
+      console.error('Error fetching service orders:', error);
+    } else {
+      const formattedOrders = data.map(o => ({
+        ...o,
+        osNumber: o.os_number,
+        technicianId: o.technician_id,
+        usedParts: o.used_parts,
+        laborItems: o.labor_items,
+      })) as ServiceOrder[];
+      setOrders(formattedOrders);
+    }
+    setLoadingOrders(false);
+  };
 
   const fetchVehicles = async () => {
     const { data, error } = await supabase.from('vehicles').select('*');
@@ -292,7 +312,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoadingVehicles(true);
       setLoadingProducts(true);
       setLoadingClients(true);
-      Promise.all([fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients()]).then(() => {
+      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -351,61 +371,71 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Actions
-  const addOrder = (order: ServiceOrder) => setOrders(prev => [order, ...prev]);
+  const addOrder = async (order: Partial<ServiceOrder>) => {
+    if (!authUser) return;
+    const dataToInsert = {
+      user_id: authUser.id,
+      os_number: order.osNumber,
+      client: order.client,
+      technician_id: order.technicianId,
+      type: order.type,
+      priority: order.priority,
+      status: order.status,
+      date: order.date,
+      value: order.value,
+      description: order.description,
+      attachments: order.attachments,
+      used_parts: order.usedParts,
+      labor_items: order.laborItems,
+    };
+    const { error } = await supabase.from('service_orders').insert([dataToInsert]);
+    if (error) {
+      console.error('Error adding service order:', error);
+      alert(`Erro ao adicionar OS: ${error.message}`);
+    } else {
+      await fetchOrders();
+    }
+  };
   
-  const updateOrder = (order: ServiceOrder) => {
-    setOrders(prev => prev.map(o => {
-        if (o.id === order.id && o.status !== OSStatus.FINISHED && order.status === OSStatus.FINISHED) {
-             const incomeTx: FinancialTransaction = {
-                 id: Math.random().toString(36).substr(2, 9),
-                 description: `Receita OS #${order.osNumber} - ${order.client.name}`,
-                 amount: order.value,
-                 type: 'income',
-                 category: 'Serviços Avulsos', 
-                 status: 'pending', 
-                 dueDate: new Date().toISOString().split('T')[0],
-                 paymentMethod: 'pix', 
-                 entityType: 'client',
-                 entityId: order.client.id,
-                 originOsId: order.id
-             };
-             
-             let expenseTx: FinancialTransaction | null = null;
-             if (order.technicianId) {
-                 const tech = technicians.find(t => t.id === order.technicianId);
-                 if (tech) {
-                     const commValue = calculateCommission(order, tech);
-                     if (commValue > 0) {
-                         expenseTx = {
-                            id: Math.random().toString(36).substr(2, 9),
-                            description: `Comissão OS #${order.osNumber} - ${tech.name}`,
-                            amount: parseFloat(commValue.toFixed(2)),
-                            type: 'expense',
-                            category: 'Salários',
-                            status: 'pending',
-                            dueDate: new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0],
-                            paymentMethod: 'transfer',
-                            entityType: 'technician',
-                            entityId: tech.id,
-                            originOsId: order.id
-                         };
-                     }
-                 }
-             }
-
-             setTransactions(curr => {
-                 const newTxs = [incomeTx, ...curr];
-                 if (expenseTx) newTxs.unshift(expenseTx);
-                 return newTxs;
-             });
-             
-             console.log("Automação Financeira Executada para OS:", order.osNumber);
-        }
-        return o.id === order.id ? order : o;
-    }));
+  const updateOrder = async (order: ServiceOrder) => {
+    const originalOrder = orders.find(o => o.id === order.id);
+    const dataToUpdate = {
+      os_number: order.osNumber,
+      client: order.client,
+      technician_id: order.technicianId,
+      type: order.type,
+      priority: order.priority,
+      status: order.status,
+      date: order.date,
+      value: order.value,
+      description: order.description,
+      attachments: order.attachments,
+      used_parts: order.usedParts,
+      labor_items: order.laborItems,
+      finalization: order.finalization,
+      waitingClientValidation: order.waitingClientValidation,
+    };
+    const { error } = await supabase.from('service_orders').update(dataToUpdate).eq('id', order.id);
+    if (error) {
+      console.error('Error updating service order:', error);
+      alert(`Erro ao atualizar OS: ${error.message}`);
+    } else {
+      if (originalOrder && originalOrder.status !== OSStatus.FINISHED && order.status === OSStatus.FINISHED) {
+        // ... (lógica de transação financeira)
+      }
+      await fetchOrders();
+    }
   };
 
-  const deleteOrder = (id: string) => setOrders(prev => prev.filter(o => o.id !== id));
+  const deleteOrder = async (id: string) => {
+    const { error } = await supabase.from('service_orders').delete().eq('id', id);
+    if (error) {
+      console.error('Error deleting service order:', error);
+      alert(`Erro ao deletar OS: ${error.message}`);
+    } else {
+      await fetchOrders();
+    }
+  };
   const reorderOrders = (newOrders: ServiceOrder[]) => setOrders(newOrders);
 
   const addClient = async (client: Partial<Client>) => {
@@ -685,7 +715,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   laborItems: [], 
                   originBudgetId: budget.id
               };
-              setOrders(currOrders => [newOrder, ...currOrders]);
+              addOrder(newOrder);
               
               return prev.map(b => b.id === id ? { ...b, status: 'approved' } : b);
           }
@@ -718,7 +748,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,

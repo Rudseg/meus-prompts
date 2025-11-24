@@ -1,9 +1,8 @@
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { STATUS_COLORS, PRIORITY_COLORS } from '../constants';
 import { ServiceOrder, ServiceType, OSStatus, OSPriority, StockItem, LaborItem, UserRole } from '../types';
-import { Plus, Edit2, Trash2, MapPin, Sparkles, X, Camera, Image as ImageIcon, ArrowUp, ArrowDown, AlertTriangle, ArrowUpDown, AlertCircle, Package, Wrench, Minus, Truck, Navigation, CheckCircle, Filter, Calendar, Hammer } from 'lucide-react';
+import { Plus, Edit2, Trash2, MapPin, Sparkles, X, Camera, Image as ImageIcon, ArrowUp, ArrowDown, AlertTriangle, ArrowUpDown, AlertCircle, Package, Wrench, Minus, Truck, Navigation, CheckCircle, Filter, Calendar, Hammer, Loader2 } from 'lucide-react';
 import { analyzeServiceOrder } from '../services/geminiService';
 import { useData } from '../contexts/DataContext';
 
@@ -15,7 +14,7 @@ const FINAL_CHECKLIST_TEMPLATE = [
 ];
 
 const ServiceOrders: React.FC = () => {
-  const { orders, addOrder, updateOrder, deleteOrder, reorderOrders, clients, technicians, products, removeStockFromTechnician, currentUser } = useData();
+  const { orders, addOrder, updateOrder, deleteOrder, reorderOrders, clients, technicians, products, removeStockFromTechnician, currentUser, loadingOrders } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isFinalizeModalOpen, setIsFinalizeModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<ServiceOrder | null>(null);
@@ -303,7 +302,7 @@ const ServiceOrders: React.FC = () => {
       setFormData(prev => ({ ...prev, laborItems: newLabor, value: calculateTotalValue(formData.usedParts || [], newLabor) }));
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedOrder) {
       let orderToUpdate = formData as ServiceOrder;
@@ -331,11 +330,10 @@ const ServiceOrders: React.FC = () => {
               laborItems: selectedOrder.laborItems
           };
       }
-      updateOrder(orderToUpdate);
+      await updateOrder(orderToUpdate);
     } else {
-      addOrder({
+      await addOrder({
         ...formData,
-        id: Math.random().toString(36).substr(2, 9),
         technicianId: formData.technicianId || null,
         attachments: formData.attachments || [],
         value: formData.value || 0,
@@ -345,8 +343,8 @@ const ServiceOrders: React.FC = () => {
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Tem certeza que deseja excluir esta OS?')) deleteOrder(id);
+  const handleDelete = async (id: string) => {
+    if (confirm('Tem certeza que deseja excluir esta OS?')) await deleteOrder(id);
   };
 
   const handleAnalyzeWithAI = async () => {
@@ -391,6 +389,15 @@ const ServiceOrders: React.FC = () => {
 
   const assignedTechnician = technicians.find(t => t.id === formData.technicianId);
   const grandTotal = (formData.value || 0);
+
+  if (loadingOrders) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <p className="ml-4 text-gray-500">Carregando ordens de serviço...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
