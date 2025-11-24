@@ -198,7 +198,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { user: authUser } = useAuth();
   const [orders, setOrders] = useState<ServiceOrder[]>(MOCK_ORDERS);
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
-  const [technicians, setTechnicians] = useState<User[]>(TECHNICIANS);
+  const [technicians, setTechnicians] = useState<User[]>([]);
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [checklists, setChecklists] = useState<DailyChecklist[]>([]);
@@ -230,10 +230,32 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     else setChecklists(data as DailyChecklist[]);
   };
 
+  const fetchUsers = async () => {
+    const { data, error } = await supabase.from('profiles').select('*');
+    if (error) {
+      console.error('Error fetching users:', error);
+    } else {
+      const formattedUsers: User[] = data.map(profile => ({
+        id: profile.id,
+        name: `${profile.first_name || ''} ${profile.last_name || ''}`.trim(),
+        phone: profile.phone || '',
+        role: profile.role as UserRole,
+        avatarUrl: profile.avatar_url || `https://ui-avatars.com/api/?name=${profile.first_name}+${profile.last_name}`,
+        is_approved: profile.is_approved,
+        commissionConfig: profile.commissionConfig,
+        vehicleInventory: profile.vehicleInventory,
+      }));
+      const allTechniciansAndAdmins = formattedUsers.filter(
+        u => u.role === UserRole.TECHNICIAN || u.role === UserRole.ADMIN
+      );
+      setTechnicians(allTechniciansAndAdmins);
+    }
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
-      Promise.all([fetchVehicles(), fetchChecklists()]).then(() => {
+      Promise.all([fetchVehicles(), fetchChecklists(), fetchUsers()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -273,7 +295,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const totalRevenue = techOrdersThisMonth.reduce((acc, curr) => acc + curr.value, 0) + order.value;
 
       let bonus = 0;
-      const goals = [...tech.commissionConfig.goals].sort((a, b) => a.targetAmount - b.targetAmount);
+      const goals = [...(tech.commissionConfig.goals || [])].sort((a, b) => a.targetAmount - b.targetAmount);
       
       for (const goal of goals) {
           if (totalRevenue >= goal.targetAmount) {

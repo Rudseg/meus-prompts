@@ -68,7 +68,7 @@ export interface CommissionConfig {
 export interface User {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   role: UserRole;
   avatarUrl: string;
   phone: string;

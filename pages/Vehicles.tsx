@@ -56,7 +56,6 @@ const Vehicles: React.FC = () => {
           setVehicleForm(vehicle);
       } else {
           setVehicleForm({
-              id: '',
               model: '',
               plate: '',
               year: new Date().getFullYear().toString(),
@@ -72,10 +71,13 @@ const Vehicles: React.FC = () => {
 
   const handleSaveVehicle = (e: React.FormEvent) => {
       e.preventDefault();
-      if(vehicleForm.id) {
-          updateVehicle(vehicleForm as Vehicle);
+      if (vehicleForm.id) {
+          // It's an update
+          updateVehicle(vehicleForm);
       } else {
-          addVehicle({ ...vehicleForm, id: Math.random().toString(36).substr(2, 9) } as Vehicle);
+          // It's a new vehicle, remove the empty 'id' before sending
+          const { id, ...newVehicleData } = vehicleForm;
+          addVehicle(newVehicleData);
       }
       setIsModalOpen(false);
   };
