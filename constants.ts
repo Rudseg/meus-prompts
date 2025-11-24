@@ -1,5 +1,3 @@
-
-
 import { OSStatus, ServiceType, UserRole, User, ServiceOrder, OSPriority, Product, Vehicle, FinancialTransaction, Supplier, Budget } from './types';
 
 export const PRODUCTS: Product[] = [
@@ -151,26 +149,26 @@ export const VEHICLES_MOCK: Vehicle[] = [
         model: 'Fiat Fiorino 1.4',
         plate: 'ABC-1234',
         year: '2022',
-        currentKm: 45200,
-        fuelPrice: 5.89,
+        current_km: 45200,
+        fuel_price: 5.89,
         status: 'active',
-        technicianId: 't1',
-        photoUrl: 'https://images.unsplash.com/photo-1626848261394-0260b9432f83?auto=format&fit=crop&q=80&w=300',
-        lastLat: -23.5630, 
-        lastLng: -46.6560 
+        technician_id: 't1',
+        photo_url: 'https://images.unsplash.com/photo-1626848261394-0260b9432f83?auto=format&fit=crop&q=80&w=300',
+        last_lat: -23.5630, 
+        last_lng: -46.6560 
     },
     {
         id: 'v2',
         model: 'Renault Kangoo',
         plate: 'XYZ-9876',
         year: '2021',
-        currentKm: 68150,
-        fuelPrice: 5.89,
+        current_km: 68150,
+        fuel_price: 5.89,
         status: 'active',
-        technicianId: 't2',
-        photoUrl: 'https://images.unsplash.com/photo-1533558701576-23c65e0272fb?auto=format&fit=crop&q=80&w=300',
-        lastLat: -23.5510,
-        lastLng: -46.6340
+        technician_id: 't2',
+        photo_url: 'https://images.unsplash.com/photo-1533558701576-23c65e0272fb?auto=format&fit=crop&q=80&w=300',
+        last_lat: -23.5510,
+        last_lng: -46.6340
     }
 ];
 

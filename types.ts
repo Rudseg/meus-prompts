@@ -207,13 +207,13 @@ export interface Vehicle {
   model: string;
   plate: string;
   year: string;
-  photoUrl?: string;
-  currentKm: number;
-  fuelPrice: number; // Valor médio do litro
-  technicianId?: string; // Vinculado a um técnico
+  photo_url?: string;
+  current_km: number;
+  fuel_price: number; // Valor médio do litro
+  technician_id?: string; // Vinculado a um técnico
   status: 'active' | 'maintenance' | 'inactive';
-  lastLat?: number; // Localização simulada
-  lastLng?: number; // Localização simulada
+  last_lat?: number; // Localização simulada
+  last_lng?: number; // Localização simulada
 }
 
 export interface ChecklistItem {
@@ -225,8 +225,8 @@ export interface ChecklistItem {
 
 export interface DailyChecklist {
   id: string;
-  vehicleId: string;
-  technicianId: string;
+  vehicle_id: string;
+  technician_id: string;
   date: string; // ISO String
   odometer: number;
   items: ChecklistItem[];

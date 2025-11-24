@@ -43,7 +43,7 @@ const Vehicles: React.FC = () => {
   // Filtra veículos: Admin vê tudo, Técnico vê apenas o dele
   const filteredVehicles = useMemo(() => {
     if (currentUser.role === UserRole.TECHNICIAN) {
-        return vehicles.filter(v => v.technicianId === currentUser.id);
+        return vehicles.filter(v => v.technician_id === currentUser.id);
     }
     return vehicles;
   }, [vehicles, currentUser]);
@@ -59,11 +59,11 @@ const Vehicles: React.FC = () => {
               model: '',
               plate: '',
               year: new Date().getFullYear().toString(),
-              currentKm: 0,
-              fuelPrice: 0,
+              current_km: 0,
+              fuel_price: 0,
               status: 'active',
-              technicianId: '',
-              photoUrl: ''
+              technician_id: '',
+              photo_url: ''
           });
       }
       setIsModalOpen(true);
@@ -73,8 +73,8 @@ const Vehicles: React.FC = () => {
       e.preventDefault();
       
       const dataToSave = { ...vehicleForm };
-      if (dataToSave.technicianId === '') {
-          (dataToSave.technicianId as any) = null;
+      if (dataToSave.technician_id === '') {
+          (dataToSave.technician_id as any) = null;
       }
 
       if (dataToSave.id) {
@@ -97,7 +97,7 @@ const Vehicles: React.FC = () => {
       if (file) {
         const reader = new FileReader();
         reader.onloadend = () => {
-            setVehicleForm(prev => ({ ...prev, photoUrl: reader.result as string }));
+            setVehicleForm(prev => ({ ...prev, photo_url: reader.result as string }));
         };
         reader.readAsDataURL(file);
       }
@@ -107,8 +107,8 @@ const Vehicles: React.FC = () => {
   const handleOpenChecklist = (vehicle: Vehicle) => {
       setChecklistForm({
           vehicleId: vehicle.id,
-          technicianId: vehicle.technicianId || '',
-          odometer: vehicle.currentKm,
+          technicianId: vehicle.technician_id || '',
+          odometer: vehicle.current_km,
           items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'ok' }))
       });
       setIsChecklistModalOpen(true);
@@ -134,8 +134,8 @@ const Vehicles: React.FC = () => {
       const newChecklist: DailyChecklist = {
           id: Math.random().toString(36).substr(2, 9),
           date: new Date().toISOString(),
-          vehicleId: checklistForm.vehicleId,
-          technicianId: checklistForm.technicianId,
+          vehicle_id: checklistForm.vehicleId,
+          technician_id: checklistForm.technicianId,
           odometer: checklistForm.odometer,
           items: checklistForm.items
       };
@@ -170,12 +170,12 @@ const Vehicles: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
           {filteredVehicles.map(vehicle => {
-              const tech = technicians.find(t => t.id === vehicle.technicianId);
+              const tech = technicians.find(t => t.id === vehicle.technician_id);
               return (
                   <Card key={vehicle.id} className="overflow-hidden flex flex-col">
                       <div className="h-40 bg-gray-100 relative group">
-                          {vehicle.photoUrl ? (
-                              <img src={vehicle.photoUrl} alt={vehicle.model} className="w-full h-full object-cover" />
+                          {vehicle.photo_url ? (
+                              <img src={vehicle.photo_url} alt={vehicle.model} className="w-full h-full object-cover" />
                           ) : (
                               <div className="flex items-center justify-center h-full text-gray-400">
                                   <Truck className="w-12 h-12" />
@@ -198,7 +198,7 @@ const Vehicles: React.FC = () => {
                               </div>
                               <div className="text-right">
                                   <p className="text-xs text-gray-500">KM Atual</p>
-                                  <p className="font-bold text-emerald-600">{vehicle.currentKm.toLocaleString()} km</p>
+                                  <p className="font-bold text-emerald-600">{vehicle.current_km.toLocaleString()} km</p>
                               </div>
                           </div>
 
@@ -211,7 +211,7 @@ const Vehicles: React.FC = () => {
                               <div className="flex items-center gap-2 text-sm text-gray-700">
                                   <AlertTriangle className="w-4 h-4 text-gray-400" />
                                   <span className="text-gray-500">Combustível (Litro):</span>
-                                  <span className="font-medium">R$ {vehicle.fuelPrice.toFixed(2)}</span>
+                                  <span className="font-medium">R$ {vehicle.fuel_price.toFixed(2)}</span>
                               </div>
                           </div>
 
@@ -266,9 +266,9 @@ const Vehicles: React.FC = () => {
                                       Nenhum checklist realizado ainda.
                                   </td>
                               </tr>
-                          ) : checklists.filter(c => isAdmin || c.technicianId === currentUser.id).map(checklist => {
-                              const v = vehicles.find(veh => veh.id === checklist.vehicleId);
-                              const t = technicians.find(tec => tec.id === checklist.technicianId);
+                          ) : checklists.filter(c => isAdmin || c.technician_id === currentUser.id).map(checklist => {
+                              const v = vehicles.find(veh => veh.id === checklist.vehicle_id);
+                              const t = technicians.find(tec => tec.id === checklist.technician_id);
                               const hasIssues = checklist.items.some(i => i.status === 'issue');
                               
                               return (
@@ -318,8 +318,8 @@ const Vehicles: React.FC = () => {
                               className="w-full h-40 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer relative overflow-hidden group hover:border-emerald-500 transition-colors"
                               onClick={() => vehiclePhotoRef.current?.click()}
                           >
-                              {vehicleForm.photoUrl ? (
-                                  <img src={vehicleForm.photoUrl} className="w-full h-full object-cover" />
+                              {vehicleForm.photo_url ? (
+                                  <img src={vehicleForm.photo_url} className="w-full h-full object-cover" />
                               ) : (
                                   <div className="flex flex-col items-center text-gray-400">
                                       <ImageIcon className="w-8 h-8 mb-2" />
@@ -364,8 +364,8 @@ const Vehicles: React.FC = () => {
                           <Input 
                               label="KM Atual" 
                               type="number"
-                              value={vehicleForm.currentKm} 
-                              onChange={e => setVehicleForm({...vehicleForm, currentKm: parseInt(e.target.value)})}
+                              value={vehicleForm.current_km} 
+                              onChange={e => setVehicleForm({...vehicleForm, current_km: parseInt(e.target.value)})}
                               required
                           />
                       </div>
@@ -374,16 +374,16 @@ const Vehicles: React.FC = () => {
                           label="Valor Médio Combustível (Litro)" 
                           type="number"
                           step="0.01"
-                          value={vehicleForm.fuelPrice} 
-                          onChange={e => setVehicleForm({...vehicleForm, fuelPrice: parseFloat(e.target.value)})}
+                          value={vehicleForm.fuel_price} 
+                          onChange={e => setVehicleForm({...vehicleForm, fuel_price: parseFloat(e.target.value)})}
                       />
 
                       <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">Técnico Responsável</label>
                           <select 
                               className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-emerald-500"
-                              value={vehicleForm.technicianId || ''}
-                              onChange={e => setVehicleForm({...vehicleForm, technicianId: e.target.value})}
+                              value={vehicleForm.technician_id || ''}
+                              onChange={e => setVehicleForm({...vehicleForm, technician_id: e.target.value})}
                           >
                               <option value="">Selecione...</option>
                               {technicians.map(t => (
