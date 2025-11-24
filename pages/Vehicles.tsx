@@ -71,12 +71,16 @@ const Vehicles: React.FC = () => {
 
   const handleSaveVehicle = (e: React.FormEvent) => {
       e.preventDefault();
-      if (vehicleForm.id) {
-          // It's an update
-          updateVehicle(vehicleForm);
+      
+      const dataToSave = { ...vehicleForm };
+      if (dataToSave.technicianId === '') {
+          (dataToSave.technicianId as any) = null;
+      }
+
+      if (dataToSave.id) {
+          updateVehicle(dataToSave);
       } else {
-          // It's a new vehicle, remove the empty 'id' before sending
-          const { id, ...newVehicleData } = vehicleForm;
+          const { id, ...newVehicleData } = dataToSave;
           addVehicle(newVehicleData);
       }
       setIsModalOpen(false);

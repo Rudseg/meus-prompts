@@ -445,20 +445,38 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const addVehicle = async (vehicle: Partial<Vehicle>) => {
-    if (!authUser) return;
+    if (!authUser) {
+      alert("Erro: Usuário não autenticado.");
+      return;
+    }
     const { error } = await supabase.from('vehicles').insert([{ ...vehicle, user_id: authUser.id }]);
-    if (error) console.error('Error adding vehicle:', error);
-    else await fetchVehicles();
+    if (error) {
+      console.error('Error adding vehicle:', error);
+      alert(`Erro ao adicionar veículo: ${error.message}`);
+    } else {
+      await fetchVehicles();
+      alert("Veículo adicionado com sucesso!");
+    }
   };
   const updateVehicle = async (vehicle: Partial<Vehicle>) => {
     const { error } = await supabase.from('vehicles').update(vehicle).eq('id', vehicle.id);
-    if (error) console.error('Error updating vehicle:', error);
-    else await fetchVehicles();
+    if (error) {
+      console.error('Error updating vehicle:', error);
+      alert(`Erro ao atualizar veículo: ${error.message}`);
+    } else {
+      await fetchVehicles();
+      alert("Veículo atualizado com sucesso!");
+    }
   };
   const deleteVehicle = async (id: string) => {
     const { error } = await supabase.from('vehicles').delete().eq('id', id);
-    if (error) console.error('Error deleting vehicle:', error);
-    else await fetchVehicles();
+    if (error) {
+      console.error('Error deleting vehicle:', error);
+      alert(`Erro ao deletar veículo: ${error.message}`);
+    } else {
+      await fetchVehicles();
+      alert("Veículo removido com sucesso!");
+    }
   };
 
   const addChecklist = async (checklist: DailyChecklist) => {
