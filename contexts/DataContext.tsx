@@ -264,7 +264,18 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Error fetching products:', error);
       alert(`Erro ao carregar produtos: ${error.message}`);
     } else {
-      setProducts(data as Product[]);
+      const formattedProducts = data.map(p => ({
+        id: p.id,
+        name: p.name,
+        sku: p.sku,
+        category: p.category,
+        price: p.price,
+        costPrice: p.cost_price,
+        totalQuantity: p.total_quantity,
+        unit: p.unit,
+        photoUrl: p.photo_url,
+      }));
+      setProducts(formattedProducts as Product[]);
     }
     setLoadingProducts(false);
   };
@@ -406,7 +417,18 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addProduct = async (product: Partial<Product>) => {
     if (!authUser) return;
-    const { error } = await supabase.from('products').insert([{ ...product, user_id: authUser.id }]);
+    const productForDb = {
+      name: product.name,
+      sku: product.sku,
+      category: product.category,
+      price: product.price,
+      cost_price: product.costPrice,
+      total_quantity: product.totalQuantity,
+      unit: product.unit,
+      photo_url: product.photoUrl,
+      user_id: authUser.id
+    };
+    const { error } = await supabase.from('products').insert([productForDb]);
     if (error) {
       alert(`Erro ao adicionar produto: ${error.message}`);
     } else {
@@ -415,7 +437,17 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const updateProduct = async (product: Product) => {
-    const { error } = await supabase.from('products').update(product).eq('id', product.id);
+    const productForDb = {
+      name: product.name,
+      sku: product.sku,
+      category: product.category,
+      price: product.price,
+      cost_price: product.costPrice,
+      total_quantity: product.totalQuantity,
+      unit: product.unit,
+      photo_url: product.photoUrl,
+    };
+    const { error } = await supabase.from('products').update(productForDb).eq('id', product.id);
     if (error) {
       alert(`Erro ao atualizar produto: ${error.message}`);
     } else {
