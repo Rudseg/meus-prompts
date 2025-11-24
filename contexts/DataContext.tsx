@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Client, ServiceOrder, User, AppSettings, UserRole, Product, StockItem, Vehicle, DailyChecklist, FinancialTransaction, Supplier, Budget, OSStatus, ServiceType, OSPriority, WebsiteData, BlogPost } from '../types';
 import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, PRODUCTS, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS, MOCK_BUDGETS } from '../constants';
 import { useAuth } from './AuthContext';
+import { supabase } from '../src/integrations/supabase/client';
 
 interface DataContextType {
   orders: ServiceOrder[];
@@ -68,6 +69,9 @@ interface DataContextType {
   addPost: (post: BlogPost) => void;
   updatePost: (post: BlogPost) => void;
   deletePost: (id: string) => void;
+
+  // Função de Perfil
+  updateCurrentUser: (user: Partial<User>) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
@@ -449,6 +453,29 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
   };
 
+  const updateCurrentUser = async (userToUpdate: Partial<User>) => {
+    if (!authUser) return;
+
+    const nameParts = userToUpdate.name?.split(' ') || [''];
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ');
+
+    const { error } = await supabase
+        .from('profiles')
+        .update({
+            first_name: firstName,
+            last_name: lastName,
+            phone: userToUpdate.phone,
+            avatar_url: userToUpdate.avatarUrl
+        })
+        .eq('id', authUser.id);
+
+    if (error) {
+        console.error("Error updating user profile:", error);
+        alert("Erro ao atualizar o perfil.");
+    }
+  };
+
   return (
     <DataContext.Provider value={{
       orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts,
@@ -462,7 +489,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addTransaction, updateTransaction, deleteTransaction,
       addSupplier, updateSupplier, deleteSupplier,
       addBudget, updateBudget, deleteBudget, approveBudget,
-      addPost, updatePost, deletePost
+      addPost, updatePost, deletePost,
+      updateCurrentUser
     }}>
       {children}
     </DataContext.Provider>
