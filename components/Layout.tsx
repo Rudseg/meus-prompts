@@ -1,5 +1,3 @@
-
-
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
@@ -22,10 +20,11 @@ import {
   Building,
   Calculator,
   Shield,
-  Globe, // Added for Website Editor
-  Newspaper // Added for Blog
+  Globe,
+  Newspaper
 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import { useAuth } from '../contexts/AuthContext';
 import { UserRole } from '../types';
 
 interface LayoutProps {
@@ -36,38 +35,45 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { settings, currentUser } = useData(); 
+  const { currentUser } = useData(); 
+  const { signOut } = useAuth();
 
-  // Update Dashboard path to /dashboard
+  if (!currentUser) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <p>Carregando usuário...</p>
+      </div>
+    );
+  }
+
   const allNavigation = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: [UserRole.ADMIN, UserRole.TECHNICIAN, UserRole.CLIENT] },
     { name: 'Ordens de Serviço', href: '/orders', icon: ClipboardList, roles: [UserRole.ADMIN, UserRole.TECHNICIAN, UserRole.CLIENT] },
     { name: 'Orçamentos', href: '/budgets', icon: Calculator, roles: [UserRole.ADMIN, UserRole.TECHNICIAN] },
-    { name: 'Clientes', href: '/clients', icon: Users, roles: [UserRole.ADMIN] }, // Técnico não acessa
+    { name: 'Clientes', href: '/clients', icon: Users, roles: [UserRole.ADMIN] },
     { name: 'Equipe Técnica', href: '/team', icon: Briefcase, roles: [UserRole.ADMIN, UserRole.TECHNICIAN] },
     { name: 'Frota & Veículos', href: '/vehicles', icon: Truck, roles: [UserRole.ADMIN, UserRole.TECHNICIAN] },
     { name: 'Estoque & Produtos', href: '/inventory', icon: Package, roles: [UserRole.ADMIN, UserRole.TECHNICIAN] },
-    { name: 'Financeiro', href: '/finance', icon: DollarSign, roles: [UserRole.ADMIN] }, // Técnico não acessa
-    { name: 'Fornecedores', href: '/suppliers', icon: Building, roles: [UserRole.ADMIN] }, // Técnico não acessa
+    { name: 'Financeiro', href: '/finance', icon: DollarSign, roles: [UserRole.ADMIN] },
+    { name: 'Fornecedores', href: '/suppliers', icon: Building, roles: [UserRole.ADMIN] },
     { name: 'Mapa em Tempo Real', href: '/map', icon: MapIcon, roles: [UserRole.ADMIN, UserRole.TECHNICIAN, UserRole.CLIENT] },
     { name: 'Chat Interno', href: '/chat', icon: MessageSquare, roles: [UserRole.ADMIN, UserRole.TECHNICIAN, UserRole.CLIENT] },
     { name: 'Editor do Site', href: '/website-editor', icon: Globe, roles: [UserRole.ADMIN] }, 
-    { name: 'Gerenciar Blog', href: '/blog-manager', icon: Newspaper, roles: [UserRole.ADMIN] }, // Novo item
+    { name: 'Gerenciar Blog', href: '/blog-manager', icon: Newspaper, roles: [UserRole.ADMIN] },
     { name: 'Relatórios', href: '/reports', icon: BarChart3, roles: [UserRole.ADMIN] },
   ];
 
-  // Filtra o menu com base no Role do usuário logado
   const navigation = allNavigation.filter(item => item.roles.includes(currentUser.role));
 
   const isActive = (path: string) => location.pathname === path;
 
-  const handleLogout = () => {
-    navigate('/'); // Redirect to Home Page on logout
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
   };
 
   return (
     <div className="min-h-screen bg-gray-50 flex font-sans">
-      {/* Mobile Sidebar Backdrop */}
       {isSidebarOpen && (
         <div 
           className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
@@ -75,12 +81,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         />
       )}
 
-      {/* Sidebar */}
       <aside className={`
         fixed lg:static inset-y-0 left-0 z-50 w-72 bg-slate-900 text-white transform transition-transform duration-300 ease-in-out flex flex-col
         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
-        {/* Logo */}
         <div className="h-16 flex items-center px-6 bg-slate-800 border-b border-slate-700">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
             <div className="w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center">
@@ -93,7 +97,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           </button>
         </div>
 
-        {/* Nav Links */}
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
           <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4 px-2">Menu Principal</div>
           {navigation.map((item) => {
@@ -118,7 +121,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           })}
         </nav>
 
-        {/* User Profile (Bottom) */}
         <div className="p-4 border-t border-slate-800 bg-slate-900">
           <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
             <img 
@@ -137,9 +139,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Header */}
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 z-10 shadow-sm sticky top-0">
           <div className="flex items-center gap-4">
             <button 
@@ -176,7 +176,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           </div>
         </header>
 
-        {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 scroll-smooth">
           {children}
         </main>

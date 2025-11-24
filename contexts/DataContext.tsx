@@ -1,8 +1,7 @@
-
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Client, ServiceOrder, User, AppSettings, UserRole, Product, StockItem, Vehicle, DailyChecklist, FinancialTransaction, Supplier, Budget, OSStatus, ServiceType, OSPriority, WebsiteData, BlogPost } from '../types';
 import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, PRODUCTS, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS, MOCK_BUDGETS } from '../constants';
+import { useAuth } from './AuthContext';
 
 interface DataContextType {
   orders: ServiceOrder[];
@@ -15,7 +14,7 @@ interface DataContextType {
   suppliers: Supplier[];
   budgets: Budget[];
   settings: AppSettings;
-  currentUser: User;
+  currentUser: User | null;
   websiteData: WebsiteData;
   posts: BlogPost[]; 
   
@@ -33,7 +32,6 @@ interface DataContextType {
   deleteTechnician: (id: string) => void;
   
   updateSettings: (settings: AppSettings) => void;
-  updateCurrentUser: (user: User) => void;
   updateWebsiteData: (data: WebsiteData) => void;
   
   // Funções de Estoque
@@ -192,6 +190,7 @@ const MOCK_POSTS: BlogPost[] = [
 ];
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user: authUser } = useAuth();
   const [orders, setOrders] = useState<ServiceOrder[]>(MOCK_ORDERS);
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
   const [technicians, setTechnicians] = useState<User[]>(TECHNICIANS);
@@ -201,7 +200,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
   const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
   const [budgets, setBudgets] = useState<Budget[]>(MOCK_BUDGETS);
-  const [currentUser, setCurrentUser] = useState<User>(CURRENT_USER);
   const [websiteData, setWebsiteData] = useState<WebsiteData>(DEFAULT_WEBSITE_DATA);
   const [posts, setPosts] = useState<BlogPost[]>(MOCK_POSTS);
   const [settings, setSettings] = useState<AppSettings>({
@@ -218,7 +216,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const calculateCommission = (order: ServiceOrder, tech: User): number => {
       if (!tech.commissionConfig) return 0;
       
-      // Calcula valor dos produtos
       let productsValue = 0;
       if (order.usedParts) {
           order.usedParts.forEach(part => {
@@ -229,7 +226,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
       }
       
-      // Valor do serviço: Se houver laborItems, soma eles. Caso contrário, usa a subtração (fallback)
       let serviceValue = 0;
       if (order.laborItems && order.laborItems.length > 0) {
           serviceValue = order.laborItems.reduce((acc, item) => acc + item.value, 0);
@@ -237,11 +233,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           serviceValue = Math.max(0, order.value - productsValue);
       }
       
-      // Base Rates
       let serviceRate = tech.commissionConfig.serviceCommissionRate || 0;
       let productRate = tech.commissionConfig.productCommissionRate || 0;
 
-      // Check Goals (Lógica simplificada: soma total de OS do técnico no mês)
       const currentMonth = new Date().getMonth();
       const techOrdersThisMonth = orders.filter(o => 
           o.technicianId === tech.id && 
@@ -252,15 +246,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const totalRevenue = techOrdersThisMonth.reduce((acc, curr) => acc + curr.value, 0) + order.value;
 
       let bonus = 0;
-      // Ordena metas por valor (asc)
       const goals = [...tech.commissionConfig.goals].sort((a, b) => a.targetAmount - b.targetAmount);
       
       for (const goal of goals) {
           if (totalRevenue >= goal.targetAmount) {
               if (goal.bonusType === 'percentage_plus') {
-                  serviceRate += goal.bonusValue; // Aumenta a % do serviço
+                  serviceRate += goal.bonusValue;
               } else {
-                  // Bonus fixo (simplificado)
                   bonus += 0; 
               }
           }
@@ -277,10 +269,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   
   const updateOrder = (order: ServiceOrder) => {
     setOrders(prev => prev.map(o => {
-        // LÓGICA DE FINALIZAÇÃO
         if (o.id === order.id && o.status !== OSStatus.FINISHED && order.status === OSStatus.FINISHED) {
-             
-             // 1. Gerar Conta a Receber (Cliente)
              const incomeTx: FinancialTransaction = {
                  id: Math.random().toString(36).substr(2, 9),
                  description: `Receita OS #${order.osNumber} - ${order.client.name}`,
@@ -295,7 +284,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
                  originOsId: order.id
              };
              
-             // 2. Calcular e Gerar Comissão (Despesa) se tiver técnico
              let expenseTx: FinancialTransaction | null = null;
              if (order.technicianId) {
                  const tech = technicians.find(t => t.id === order.technicianId);
@@ -307,9 +295,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
                             description: `Comissão OS #${order.osNumber} - ${tech.name}`,
                             amount: parseFloat(commValue.toFixed(2)),
                             type: 'expense',
-                            category: 'Salários', // ou 'Comissões'
+                            category: 'Salários',
                             status: 'pending',
-                            dueDate: new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0], // Paga em 30 dias
+                            dueDate: new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0],
                             paymentMethod: 'transfer',
                             entityType: 'technician',
                             entityId: tech.id,
@@ -343,22 +331,17 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deleteTechnician = (id: string) => setTechnicians(prev => prev.filter(t => t.id !== id));
 
   const updateSettings = (newSettings: AppSettings) => setSettings(newSettings);
-  const updateCurrentUser = (user: User) => setCurrentUser(user);
   const updateWebsiteData = (data: WebsiteData) => setWebsiteData(data);
 
-  // Blog Actions
   const addPost = (post: BlogPost) => setPosts(prev => [post, ...prev]);
   const updatePost = (post: BlogPost) => setPosts(prev => prev.map(p => p.id === post.id ? post : p));
   const deletePost = (id: string) => setPosts(prev => prev.filter(p => p.id !== id));
 
-  // Product Actions
   const addProduct = (product: Product) => setProducts(prev => [...prev, product]);
   const updateProduct = (product: Product) => setProducts(prev => prev.map(p => p.id === product.id ? product : p));
   const deleteProduct = (id: string) => setProducts(prev => prev.filter(p => p.id !== id));
 
-  // Transfer Logic: Global (Galpão) -> Tech (Carro)
   const transferStockToTechnician = (technicianId: string, productId: string, quantity: number) => {
-    // 1. Decrement Global Stock
     setProducts(prev => prev.map(p => {
         if (p.id === productId) {
             return { ...p, totalQuantity: p.totalQuantity - quantity };
@@ -366,7 +349,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return p;
     }));
 
-    // 2. Increment Tech Stock
     setTechnicians(prev => prev.map(tech => {
         if (tech.id === technicianId) {
             const currentInventory = tech.vehicleInventory || [];
@@ -385,7 +367,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   };
 
-  // Logic: Tech -> Usage (Consumption in OS) OR just removing without return
   const removeStockFromTechnician = (technicianId: string, productId: string, quantity: number) => {
     setTechnicians(prev => prev.map(tech => {
         if (tech.id === technicianId) {
@@ -395,7 +376,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     return { ...item, quantity: item.quantity - quantity };
                 }
                 return item;
-            }).filter(item => item.quantity > 0); // Remove if 0
+            }).filter(item => item.quantity > 0);
             
             return { ...tech, vehicleInventory: newInventory };
         }
@@ -403,12 +384,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   };
 
-  // Logic: Tech (Carro) -> Global (Galpão) - DEVOLUÇÃO
   const returnStockFromTechnicianToWarehouse = (technicianId: string, productId: string, quantity: number) => {
-    // 1. Remove from Tech
     removeStockFromTechnician(technicianId, productId, quantity);
 
-    // 2. Add back to Global Stock
     setProducts(prev => prev.map(p => {
         if (p.id === productId) {
             return { ...p, totalQuantity: p.totalQuantity + quantity };
@@ -417,15 +395,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   };
 
-  // Vehicle Actions
   const addVehicle = (vehicle: Vehicle) => setVehicles(prev => [...prev, vehicle]);
   const updateVehicle = (vehicle: Vehicle) => setVehicles(prev => prev.map(v => v.id === vehicle.id ? vehicle : v));
   const deleteVehicle = (id: string) => setVehicles(prev => prev.filter(v => v.id !== id));
 
-  // Checklist Actions
   const addChecklist = (checklist: DailyChecklist) => {
       setChecklists(prev => [checklist, ...prev]);
-      // Atualiza a KM do veículo automaticamente quando um checklist é feito
       setVehicles(prev => prev.map(v => {
           if (v.id === checklist.vehicleId) {
               return { ...v, currentKm: Math.max(v.currentKm, checklist.odometer) };
@@ -434,49 +409,40 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
   };
 
-  // Financial Actions
   const addTransaction = (transaction: FinancialTransaction) => setTransactions(prev => [transaction, ...prev]);
   const updateTransaction = (transaction: FinancialTransaction) => setTransactions(prev => prev.map(t => t.id === transaction.id ? transaction : t));
   const deleteTransaction = (id: string) => setTransactions(prev => prev.filter(t => t.id !== id));
   
-  // Supplier Actions
   const addSupplier = (supplier: Supplier) => setSuppliers(prev => [supplier, ...prev]);
   const updateSupplier = (supplier: Supplier) => setSuppliers(prev => prev.map(s => s.id === supplier.id ? supplier : s));
   const deleteSupplier = (id: string) => setSuppliers(prev => prev.filter(s => s.id !== id));
 
-  // Budget Actions
   const addBudget = (budget: Budget) => setBudgets(prev => [budget, ...prev]);
   const updateBudget = (budget: Budget) => setBudgets(prev => prev.map(b => b.id === budget.id ? budget : b));
   const deleteBudget = (id: string) => setBudgets(prev => prev.filter(b => b.id !== id));
   
-  // AUTOMAÇÃO: Aprovar Orçamento -> Criar OS
   const approveBudget = (id: string) => {
       setBudgets(prev => {
           const budget = prev.find(b => b.id === id);
           if (budget && budget.status !== 'approved') {
-              // Create new OS
               const newOrder: ServiceOrder = {
                   id: Math.random().toString(36).substr(2, 9),
                   osNumber: `${new Date().getFullYear()}-${orders.length + 100}`,
                   client: budget.client,
                   technicianId: budget.technicianId,
-                  type: ServiceType.INSTALLATION, // Default for budget approved
+                  type: ServiceType.INSTALLATION,
                   priority: OSPriority.NORMAL,
                   status: OSStatus.PENDING,
                   date: new Date().toISOString(),
                   value: budget.totalValue,
                   description: `Origem: Orçamento Aprovado. \n${budget.description}`,
                   attachments: budget.attachments,
-                  usedParts: [], // Será preenchido na execução
-                  // Poderiamos converter os itens do orçamento em laborItems e usedParts aqui
-                  // mas requer lógica complexa de de-para. Por ora, vem vazio.
+                  usedParts: [],
                   laborItems: [], 
                   originBudgetId: budget.id
               };
-              // Add OS directly
               setOrders(currOrders => [newOrder, ...currOrders]);
               
-              // Return updated budget
               return prev.map(b => b.id === id ? { ...b, status: 'approved' } : b);
           }
           return prev;
@@ -485,11 +451,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,
-      updateSettings, updateCurrentUser, updateWebsiteData,
+      updateSettings, updateWebsiteData,
       addProduct, updateProduct, deleteProduct,
       transferStockToTechnician, removeStockFromTechnician, returnStockFromTechnicianToWarehouse,
       addVehicle, updateVehicle, deleteVehicle, addChecklist,
