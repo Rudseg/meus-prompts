@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Button } from '../components/Common';
+import { Card, Button, Badge } from '../components/Common';
 import { User, UserRole } from '../types';
 import { supabase } from '../src/integrations/supabase/client';
 import { useAuth } from '../contexts/AuthContext';
