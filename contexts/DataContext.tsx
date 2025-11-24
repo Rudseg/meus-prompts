@@ -278,7 +278,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Error fetching clients:', error);
       alert(`Erro ao carregar clientes: ${error.message}`);
     } else {
-      setClients(data as Client[]);
+      const formattedClients = data.map(client => ({
+        ...client,
+        photoUrl: client.photo_url,
+      }));
+      setClients(formattedClients as Client[]);
     }
     setLoadingClients(false);
   };
