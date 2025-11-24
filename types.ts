@@ -1,5 +1,3 @@
-
-
 export enum OSStatus {
   PENDING = 'Aguardando',
   IN_PROGRESS = 'Em Execução',
@@ -77,6 +75,7 @@ export interface User {
   active?: boolean;
   password?: string;
   vehicleInventory?: StockItem[]; // Estoque dentro do carro do técnico
+  is_approved: boolean; // Status de aprovação
   
   // Configurações de Comissão
   commissionConfig?: CommissionConfig;

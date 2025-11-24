@@ -19,11 +19,12 @@ import Suppliers from './pages/Suppliers';
 import Budgets from './pages/Budgets';
 import WebsiteEditor from './pages/WebsiteEditor';
 import BlogManager from './pages/BlogManager';
+import AwaitingApproval from './pages/AwaitingApproval';
 import { WebsiteLayout, Home, About, Services, Plans, Blog, BlogPostView } from './pages/Website';
 
 // Auth Guard Layout for System
 const ProtectedLayout = () => {
-  const { session, loading } = useAuth();
+  const { session, loading, user } = useAuth();
   
   if (loading) {
     return (
@@ -35,6 +36,10 @@ const ProtectedLayout = () => {
 
   if (!session) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (user && !user.is_approved) {
+    return <Navigate to="/awaiting-approval" replace />;
   }
 
   return (
@@ -61,6 +66,7 @@ const App: React.FC = () => {
             </Route>
 
             <Route path="/login" element={<Login />} />
+            <Route path="/awaiting-approval" element={<AwaitingApproval />} />
             
             {/* Protected System Routes */}
             <Route element={<ProtectedLayout />}>

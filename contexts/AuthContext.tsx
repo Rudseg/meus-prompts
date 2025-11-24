@@ -60,6 +60,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         role: data.role as UserRole,
         avatarUrl: data.avatar_url || `https://ui-avatars.com/api/?name=${data.first_name}+${data.last_name}`,
         phone: data.phone || '',
+        is_approved: data.is_approved,
       };
       setUser(appUser);
     }
