@@ -484,21 +484,41 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         alert("Erro: Usuário não autenticado.");
         return false;
     }
-    const { error: checklistError } = await supabase.from('daily_checklists').insert([{ ...checklist, user_id: authUser.id }]);
+
+    const { data: newChecklistData, error: checklistError } = await supabase
+        .from('daily_checklists')
+        .insert([{ ...checklist, user_id: authUser.id }])
+        .select()
+        .single();
+
     if (checklistError) {
-      console.error('Error adding checklist:', checklistError);
-      alert(`Erro ao salvar o checklist: ${checklistError.message}`);
-      return false;
-    }
-    
-    const { error: vehicleError } = await supabase.from('vehicles').update({ current_km: checklist.odometer }).eq('id', checklist.vehicle_id);
-    if (vehicleError) {
-        console.error('Error updating vehicle KM:', vehicleError);
-        // Non-critical error, we can still proceed but should inform the user.
-        alert(`Checklist salvo, mas houve um erro ao atualizar o KM do veículo: ${vehicleError.message}`);
+        console.error('Error adding checklist:', checklistError);
+        alert(`Erro ao salvar o checklist: ${checklistError.message}`);
+        return false;
     }
 
-    await Promise.all([fetchChecklists(), fetchVehicles()]);
+    if (newChecklistData) {
+        setChecklists(prev => [newChecklistData, ...prev].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+    }
+
+    const { error: vehicleError } = await supabase
+        .from('vehicles')
+        .update({ current_km: checklist.odometer })
+        .eq('id', checklist.vehicle_id);
+
+    if (vehicleError) {
+        console.error('Error updating vehicle KM:', vehicleError);
+        alert(`Checklist salvo, mas houve um erro ao atualizar o KM do veículo: ${vehicleError.message}`);
+    } else {
+        setVehicles(prev => 
+            prev.map(v => 
+                v.id === checklist.vehicle_id 
+                ? { ...v, current_km: checklist.odometer } 
+                : v
+            )
+        );
+    }
+
     return true;
   };
 
