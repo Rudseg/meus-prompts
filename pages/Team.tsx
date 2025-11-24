@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, Button, Badge, Input } from '../components/Common';
 import { User, UserRole, Product } from '../types';
 import { supabase } from '../src/integrations/supabase/client';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
-import { ShieldCheck, ShieldAlert, UserCheck, UserX, Edit, Trash2, Phone, Mail, Plus, X, Package, ArrowRight, ArrowLeft } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, UserCheck, UserX, Edit, Trash2, Phone, Mail, Plus, X, Package, ArrowRight, ArrowLeft, Camera, User as UserIcon } from 'lucide-react';
 
 const Team: React.FC = () => {
   const { user: currentUser } = useAuth();
@@ -23,6 +23,8 @@ const Team: React.FC = () => {
   // Inventory Modal State
   const [selectedProductId, setSelectedProductId] = useState('');
   const [transferQty, setTransferQty] = useState(1);
+  
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isAdmin = currentUser?.role === UserRole.ADMIN;
 
@@ -60,6 +62,17 @@ const Team: React.FC = () => {
     setIsInventoryModalOpen(true);
   };
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData(prev => ({ ...prev, avatar_url: reader.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -71,7 +84,8 @@ const Team: React.FC = () => {
           last_name: formData.last_name,
           phone: formData.phone,
           role: formData.role,
-          commissionConfig: formData.commissionConfig
+          commissionConfig: formData.commissionConfig,
+          avatar_url: formData.avatar_url
         })
         .eq('id', formData.id);
       if (error) alert('Erro ao atualizar usuário.');
@@ -84,7 +98,8 @@ const Team: React.FC = () => {
             first_name: formData.first_name,
             last_name: formData.last_name,
             role: formData.role,
-            is_approved: true
+            is_approved: true,
+            avatar_url: formData.avatar_url
           }
         }
       });
@@ -212,6 +227,31 @@ const Team: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <Card className="w-full max-w-lg" title={formData.id ? 'Editar Usuário' : 'Novo Usuário'} action={<button onClick={() => setIsUserModalOpen(false)}><X /></button>}>
             <form onSubmit={handleSaveUser} className="space-y-4">
+              <div className="flex flex-col items-center justify-center">
+                <div 
+                    className="relative w-24 h-24 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer group overflow-hidden hover:border-emerald-500 transition-colors"
+                    onClick={() => fileInputRef.current?.click()}
+                >
+                    {formData.avatar_url ? (
+                        <img src={formData.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                        <UserIcon className="w-8 h-8 text-gray-400" />
+                    )}
+                    
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Camera className="w-6 h-6 text-white" />
+                    </div>
+                </div>
+                <span className="text-xs text-gray-500 mt-2">Foto de Perfil (Opcional)</span>
+                <input 
+                    type="file" 
+                    ref={fileInputRef}
+                    className="hidden" 
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <Input label="Nome" value={formData.first_name || ''} onChange={e => setFormData({...formData, first_name: e.target.value})} required />
                 <Input label="Sobrenome" value={formData.last_name || ''} onChange={e => setFormData({...formData, last_name: e.target.value})} required />
