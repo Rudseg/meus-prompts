@@ -1,0 +1,9 @@
+{
+  "name": "Rudseg Serviços v2.0",
+  "description": "Sistema de gestão inteligente de Ordens de Serviço com geolocalização e automação para empresas de segurança.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

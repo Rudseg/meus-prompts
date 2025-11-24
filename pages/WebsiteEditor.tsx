@@ -1,0 +1,436 @@
+
+
+import React, { useState, useRef } from 'react';
+import { Card, Button, Input } from '../components/Common';
+import { useData } from '../contexts/DataContext';
+import { Save, Image as ImageIcon, Camera, Globe, Monitor, Type, LayoutTemplate, Users, Trash2, Plus, ArrowRight } from 'lucide-react';
+import { WebsiteData, Partner, HeroSlide } from '../types';
+
+const WebsiteEditor: React.FC = () => {
+  const { websiteData, updateWebsiteData } = useData();
+  const [formData, setFormData] = useState<WebsiteData>(JSON.parse(JSON.stringify(websiteData)));
+  const [activeTab, setActiveTab] = useState<'hero' | 'partners' | 'about' | 'services' | 'contact'>('hero');
+  const [successMsg, setSuccessMsg] = useState('');
+  
+  const aboutImageRef = useRef<HTMLInputElement>(null);
+
+  // State para adicionar novo parceiro
+  const [newPartnerName, setNewPartnerName] = useState('');
+
+  const handleSave = () => {
+    updateWebsiteData(formData);
+    setSuccessMsg('Alterações publicadas no site com sucesso!');
+    setTimeout(() => setSuccessMsg(''), 3000);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, section: 'hero' | 'about' | 'service' | 'partner', index?: number) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        
+        if (section === 'hero' && index !== undefined) {
+            const newSlides = [...formData.hero.slides];
+            newSlides[index].bgImage = result;
+            setFormData(prev => ({ ...prev, hero: { ...prev.hero, slides: newSlides } }));
+        } else if (section === 'about') {
+            setFormData(prev => ({ ...prev, about: { ...prev.about, imageUrl: result } }));
+        } else if (section === 'service' && index !== undefined) {
+            const newServices = [...formData.services.items];
+            newServices[index].imageUrl = result;
+            setFormData(prev => ({ ...prev, services: { ...prev.services, items: newServices } }));
+        } else if (section === 'partner' && index !== undefined) {
+            const newPartners = [...(formData.partners || [])];
+            newPartners[index].logoUrl = result;
+            setFormData(prev => ({ ...prev, partners: newPartners }));
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // --- HERO SLIDE FUNCTIONS ---
+  const handleAddSlide = () => {
+      const newSlide: HeroSlide = {
+          id: Math.random().toString(36).substr(2, 9),
+          title: 'NOVO SERVIÇO',
+          subtitle: 'Descrição do serviço...',
+          bgImage: 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&q=80&w=2070' // Default image
+      };
+      setFormData(prev => ({
+          ...prev,
+          hero: {
+              ...prev.hero,
+              slides: [...prev.hero.slides, newSlide]
+          }
+      }));
+  };
+
+  const handleRemoveSlide = (index: number) => {
+      const newSlides = [...formData.hero.slides];
+      newSlides.splice(index, 1);
+      setFormData(prev => ({
+          ...prev,
+          hero: { ...prev.hero, slides: newSlides }
+      }));
+  };
+
+  // --- PARTNER FUNCTIONS ---
+  const handleAddPartner = () => {
+      if (!newPartnerName.trim()) return;
+      const newPartner: Partner = {
+          id: Math.random().toString(36).substr(2, 9),
+          name: newPartnerName,
+          logoUrl: ''
+      };
+      setFormData(prev => ({
+          ...prev,
+          partners: [...(prev.partners || []), newPartner]
+      }));
+      setNewPartnerName('');
+  };
+
+  const handleRemovePartner = (index: number) => {
+      const newPartners = [...(formData.partners || [])];
+      newPartners.splice(index, 1);
+      setFormData(prev => ({ ...prev, partners: newPartners }));
+  };
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <Globe className="w-6 h-6 text-blue-600" /> Editor do Site Principal
+            </h1>
+            <p className="text-gray-500">Altere textos, imagens e carrosséis do site.</p>
+        </div>
+        <Button onClick={handleSave} className="flex items-center gap-2">
+          <Save className="w-4 h-4" /> Publicar Alterações
+        </Button>
+      </div>
+
+      {successMsg && (
+        <div className="bg-green-100 border border-green-200 text-green-800 px-4 py-2 rounded-lg text-sm animate-fade-in flex items-center gap-2">
+           <Globe className="w-4 h-4" /> {successMsg}
+        </div>
+      )}
+
+      <div className="flex gap-2 border-b border-gray-200 mb-6 overflow-x-auto">
+        <button 
+          onClick={() => setActiveTab('hero')}
+          className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'hero' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          <Monitor className="w-4 h-4" /> Carrossel (Hero)
+        </button>
+        <button 
+          onClick={() => setActiveTab('partners')}
+          className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'partners' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          <Users className="w-4 h-4" /> Parceiros
+        </button>
+        <button 
+          onClick={() => setActiveTab('about')}
+          className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'about' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          <Type className="w-4 h-4" /> Sobre Nós
+        </button>
+        <button 
+          onClick={() => setActiveTab('services')}
+          className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'services' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          <LayoutTemplate className="w-4 h-4" /> Serviços
+        </button>
+        <button 
+          onClick={() => setActiveTab('contact')}
+          className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'contact' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          <Globe className="w-4 h-4" /> Contato
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 min-h-[500px]">
+        
+        {/* TAB HERO */}
+        {activeTab === 'hero' && (
+            <div className="space-y-6 animate-fade-in">
+                <div className="flex justify-between items-center border-b border-gray-100 pb-4">
+                    <h3 className="font-bold text-gray-800">Slides do Carrossel Principal</h3>
+                    <Button onClick={handleAddSlide} size="sm">
+                        <Plus className="w-4 h-4 mr-2" /> Adicionar Slide
+                    </Button>
+                </div>
+
+                <div className="space-y-8">
+                    {formData.hero.slides.map((slide, index) => (
+                        <div key={slide.id} className="border border-gray-200 rounded-xl p-6 bg-gray-50 relative">
+                            <div className="absolute top-4 right-4 flex gap-2">
+                                <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded">Slide {index + 1}</span>
+                                <button 
+                                    onClick={() => handleRemoveSlide(index)}
+                                    className="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded"
+                                    title="Remover Slide"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div className="space-y-4">
+                                    <Input 
+                                        label="Título do Serviço"
+                                        value={slide.title}
+                                        onChange={e => {
+                                            const newSlides = [...formData.hero.slides];
+                                            newSlides[index].title = e.target.value;
+                                            setFormData({...formData, hero: {...formData.hero, slides: newSlides}});
+                                        }}
+                                        placeholder="Ex: MONITORAMENTO 24H"
+                                    />
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Descrição / Subtítulo</label>
+                                        <textarea 
+                                            className="w-full rounded-lg border border-gray-300 px-3 py-2 h-24 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                                            value={slide.subtitle}
+                                            onChange={e => {
+                                                const newSlides = [...formData.hero.slides];
+                                                newSlides[index].subtitle = e.target.value;
+                                                setFormData({...formData, hero: {...formData.hero, slides: newSlides}});
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Imagem de Fundo</label>
+                                    <div className="relative w-full h-40 bg-gray-200 rounded-lg overflow-hidden group border border-gray-300">
+                                        <img src={slide.bgImage} className="w-full h-full object-cover" />
+                                        <label className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                            <div className="flex flex-col items-center text-white">
+                                                <Camera className="w-8 h-8 mb-2" />
+                                                <span className="text-xs font-bold">Alterar Imagem</span>
+                                            </div>
+                                            <input 
+                                                type="file" 
+                                                className="hidden" 
+                                                accept="image/*"
+                                                onChange={(e) => handleImageUpload(e, 'hero', index)}
+                                            />
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                    {formData.hero.slides.length === 0 && (
+                        <div className="text-center py-12 text-gray-500 border border-dashed border-gray-300 rounded-lg">
+                            Nenhum slide adicionado. Adicione um slide para exibir no topo do site.
+                        </div>
+                    )}
+                </div>
+            </div>
+        )}
+
+        {/* TAB PARTNERS */}
+        {activeTab === 'partners' && (
+            <div className="space-y-6 animate-fade-in">
+                <div className="flex gap-4 items-end border-b border-gray-100 pb-6">
+                    <div className="flex-1">
+                        <Input 
+                            label="Adicionar Novo Parceiro" 
+                            placeholder="Nome da Empresa"
+                            value={newPartnerName}
+                            onChange={e => setNewPartnerName(e.target.value)}
+                        />
+                    </div>
+                    <Button onClick={handleAddPartner} disabled={!newPartnerName}>
+                        <Plus className="w-4 h-4 mr-2" /> Adicionar
+                    </Button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {(formData.partners || []).map((partner, index) => (
+                        <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50 relative group">
+                            <button 
+                                onClick={() => handleRemovePartner(index)}
+                                className="absolute top-2 right-2 p-1 bg-white rounded-full text-red-500 hover:bg-red-50 hover:shadow-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </button>
+                            
+                            <div className="mb-3">
+                                <Input 
+                                    value={partner.name}
+                                    onChange={(e) => {
+                                        const newPartners = [...(formData.partners || [])];
+                                        newPartners[index].name = e.target.value;
+                                        setFormData({...formData, partners: newPartners});
+                                    }}
+                                />
+                            </div>
+
+                            <div className="relative w-full h-24 bg-white rounded border border-dashed border-gray-300 flex items-center justify-center overflow-hidden cursor-pointer hover:border-blue-500">
+                                <label className="cursor-pointer w-full h-full flex items-center justify-center">
+                                    {partner.logoUrl ? (
+                                        <img src={partner.logoUrl} className="max-w-full max-h-full p-2 object-contain" />
+                                    ) : (
+                                        <span className="text-xs text-gray-400">Adicionar Logo</span>
+                                    )}
+                                    <input 
+                                        type="file" 
+                                        className="hidden" 
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, 'partner', index)}
+                                    />
+                                </label>
+                            </div>
+                        </div>
+                    ))}
+                    {(formData.partners || []).length === 0 && (
+                        <div className="col-span-full text-center py-8 text-gray-500 italic">
+                            Nenhum parceiro adicionado.
+                        </div>
+                    )}
+                </div>
+            </div>
+        )}
+
+        {/* TAB ABOUT */}
+        {activeTab === 'about' && (
+             <div className="space-y-6 animate-fade-in">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div className="space-y-4">
+                        <Input 
+                            label="Título da Seção"
+                            value={formData.about.title}
+                            onChange={e => setFormData({...formData, about: {...formData.about, title: e.target.value}})}
+                        />
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Texto Institucional</label>
+                            <textarea 
+                                className="w-full rounded-lg border border-gray-300 px-3 py-2 h-48 focus:ring-blue-500 focus:border-blue-500"
+                                value={formData.about.description}
+                                onChange={e => setFormData({...formData, about: {...formData.about, description: e.target.value}})}
+                            />
+                        </div>
+                    </div>
+                    <div>
+                         <label className="block text-sm font-medium text-gray-700 mb-2">Imagem Institucional</label>
+                         <div 
+                            className="relative w-full h-64 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer group overflow-hidden hover:border-blue-500 transition-colors"
+                            onClick={() => aboutImageRef.current?.click()}
+                         >
+                            {formData.about.imageUrl ? (
+                                <img src={formData.about.imageUrl} className="w-full h-full object-cover" />
+                            ) : (
+                                <div className="flex flex-col items-center text-gray-400">
+                                    <ImageIcon className="w-10 h-10 mb-2" />
+                                    <span className="text-sm">Alterar Imagem</span>
+                                </div>
+                            )}
+                            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Camera className="w-10 h-10 text-white" />
+                            </div>
+                            <input 
+                                type="file" 
+                                ref={aboutImageRef} 
+                                className="hidden" 
+                                accept="image/*" 
+                                onChange={(e) => handleImageUpload(e, 'about')}
+                            />
+                         </div>
+                    </div>
+                </div>
+             </div>
+        )}
+
+        {/* TAB SERVICES */}
+        {activeTab === 'services' && (
+             <div className="space-y-6 animate-fade-in">
+                <div className="border-b border-gray-100 pb-4 mb-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <Input 
+                            label="Título da Seção de Serviços"
+                            value={formData.services.title}
+                            onChange={e => setFormData({...formData, services: {...formData.services, title: e.target.value}})}
+                        />
+                        <Input 
+                            label="Subtítulo"
+                            value={formData.services.subtitle}
+                            onChange={e => setFormData({...formData, services: {...formData.services, subtitle: e.target.value}})}
+                        />
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {formData.services.items.map((item, index) => (
+                        <div key={item.id} className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-3">
+                            <div className="relative w-full h-32 bg-gray-200 rounded-lg overflow-hidden group mb-2">
+                                <img src={item.imageUrl} className="w-full h-full object-cover" />
+                                <label className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                    <Camera className="w-8 h-8 text-white" />
+                                    <input 
+                                        type="file" 
+                                        className="hidden" 
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, 'service', index)}
+                                    />
+                                </label>
+                            </div>
+                            <Input 
+                                label="Nome do Serviço"
+                                value={item.title}
+                                onChange={(e) => {
+                                    const newItems = [...formData.services.items];
+                                    newItems[index].title = e.target.value;
+                                    setFormData({...formData, services: {...formData.services, items: newItems}});
+                                }}
+                            />
+                            <div>
+                                <label className="block text-xs font-medium text-gray-600 mb-1">Descrição Curta</label>
+                                <textarea 
+                                    className="w-full text-sm border-gray-300 rounded-lg h-20"
+                                    value={item.description}
+                                    onChange={(e) => {
+                                        const newItems = [...formData.services.items];
+                                        newItems[index].description = e.target.value;
+                                        setFormData({...formData, services: {...formData.services, items: newItems}});
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+             </div>
+        )}
+
+        {/* TAB CONTACT */}
+        {activeTab === 'contact' && (
+             <div className="space-y-6 animate-fade-in max-w-2xl">
+                 <h3 className="font-bold text-gray-900 border-b pb-2">Informações de Rodapé</h3>
+                 <Input 
+                    label="Endereço Completo"
+                    value={formData.contact.address}
+                    onChange={e => setFormData({...formData, contact: {...formData.contact, address: e.target.value}})}
+                 />
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <Input 
+                        label="Telefone de Contato"
+                        value={formData.contact.phone}
+                        onChange={e => setFormData({...formData, contact: {...formData.contact, phone: e.target.value}})}
+                     />
+                     <Input 
+                        label="E-mail de Contato"
+                        value={formData.contact.email}
+                        onChange={e => setFormData({...formData, contact: {...formData.contact, email: e.target.value}})}
+                     />
+                 </div>
+             </div>
+        )}
+
+      </div>
+    </div>
+  );
+};
+
+export default WebsiteEditor;
