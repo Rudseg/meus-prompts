@@ -225,7 +225,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const fetchChecklists = async () => {
-    const { data, error } = await supabase.from('daily_checklists').select('*');
+    const { data, error } = await supabase
+        .from('daily_checklists')
+        .select('*')
+        .order('date', { ascending: false });
     if (error) console.error('Error fetching checklists:', error);
     else setChecklists(data as DailyChecklist[]);
   };
@@ -485,20 +488,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
     }
 
-    const { data: newChecklistData, error: checklistError } = await supabase
+    const { error: checklistError } = await supabase
         .from('daily_checklists')
-        .insert([{ ...checklist, user_id: authUser.id }])
-        .select()
-        .single();
+        .insert([{ ...checklist, user_id: authUser.id }]);
 
     if (checklistError) {
         console.error('Error adding checklist:', checklistError);
         alert(`Erro ao salvar o checklist: ${checklistError.message}`);
         return false;
-    }
-
-    if (newChecklistData) {
-        setChecklists(prev => [newChecklistData, ...prev].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
     }
 
     const { error: vehicleError } = await supabase
@@ -509,15 +506,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (vehicleError) {
         console.error('Error updating vehicle KM:', vehicleError);
         alert(`Checklist salvo, mas houve um erro ao atualizar o KM do veículo: ${vehicleError.message}`);
-    } else {
-        setVehicles(prev => 
-            prev.map(v => 
-                v.id === checklist.vehicle_id 
-                ? { ...v, current_km: checklist.odometer } 
-                : v
-            )
-        );
     }
+    
+    await fetchChecklists();
+    await fetchVehicles();
 
     return true;
   };
