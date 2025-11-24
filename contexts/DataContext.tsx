@@ -406,8 +406,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addClient = async (client: Partial<Client>) => {
     if (!authUser) return;
-    const { zipCode, street, number, neighborhood, city, state, ...clientData } = client;
-    const { error } = await supabase.from('clients').insert([{ ...clientData, user_id: authUser.id }]);
+    const { zipCode, street, number, neighborhood, city, state, photoUrl, ...clientData } = client;
+    const dataToInsert = {
+      ...clientData,
+      user_id: authUser.id,
+      photo_url: photoUrl
+    };
+    const { error } = await supabase.from('clients').insert([dataToInsert]);
     if (error) {
       console.error('Error adding client:', error);
       alert(`Erro ao adicionar cliente: ${error.message}`);
@@ -416,8 +421,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   const updateClient = async (client: Client) => {
-    const { id, zipCode, street, number, neighborhood, city, state, ...clientData } = client;
-    const { error } = await supabase.from('clients').update(clientData).eq('id', id);
+    const { id, zipCode, street, number, neighborhood, city, state, photoUrl, ...clientData } = client;
+    const dataToUpdate = {
+      ...clientData,
+      photo_url: photoUrl
+    };
+    const { error } = await supabase.from('clients').update(dataToUpdate).eq('id', id);
     if (error) {
       console.error('Error updating client:', error);
       alert(`Erro ao atualizar cliente: ${error.message}`);
