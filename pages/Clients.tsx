@@ -3,12 +3,14 @@ import { Card, Button, Input } from '../components/Common';
 import { Client } from '../types';
 import { Plus, Search, Edit2, Trash2, MapPin, Phone, Loader2, Map as MapIcon, Camera, User as UserIcon } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import { supabase } from '../src/integrations/supabase/client';
 
 const Clients: React.FC = () => {
   const { clients, addClient, updateClient, deleteClient, loadingClients } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Client>>({});
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   
   // Refs e States para Upload e API
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -16,6 +18,7 @@ const Clients: React.FC = () => {
   const [loadingGeo, setLoadingGeo] = useState(false);
 
   const handleOpenModal = (client?: Client) => {
+    setPhotoFile(null);
     if (client) {
       setFormData(client);
     } else {
@@ -113,13 +116,35 @@ const Clients: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.id) {
-      await updateClient(formData as Client);
+    let finalFormData = { ...formData };
+
+    if (photoFile) {
+      const filePath = `public/${Date.now()}-${photoFile.name}`;
+      const { error: uploadError } = await supabase.storage
+        .from('client_photos')
+        .upload(filePath, photoFile);
+
+      if (uploadError) {
+        console.error('Error uploading photo:', uploadError);
+        alert('Erro ao enviar a foto. Verifique se o bucket "client_photos" existe e é público.');
+        return;
+      }
+
+      const { data } = supabase.storage
+        .from('client_photos')
+        .getPublicUrl(filePath);
+      
+      finalFormData.photoUrl = data.publicUrl;
+    }
+
+    if (finalFormData.id) {
+      await updateClient(finalFormData as Client);
     } else {
-      const { id, ...newClientData } = formData;
+      const { id, ...newClientData } = finalFormData;
       await addClient(newClientData);
     }
     setIsModalOpen(false);
+    setPhotoFile(null);
   };
 
   const handleDelete = async (id: string) => {
@@ -131,6 +156,7 @@ const Clients: React.FC = () => {
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      setPhotoFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setFormData(prev => ({ ...prev, photoUrl: reader.result as string }));
