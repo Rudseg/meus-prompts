@@ -124,7 +124,7 @@ const Vehicles: React.FC = () => {
       reader.readAsDataURL(file);
   };
 
-  const handleSubmitChecklist = (e: React.FormEvent) => {
+  const handleSubmitChecklist = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!checklistForm.technicianId) {
           alert('Selecione o técnico responsável.');
@@ -146,9 +146,12 @@ const Vehicles: React.FC = () => {
           items: checklistForm.items
       };
 
-      addChecklist(newChecklist);
-      setIsChecklistModalOpen(false);
-      alert('Checklist diário realizado com sucesso!');
+      const success = await addChecklist(newChecklist);
+      
+      if (success) {
+        setIsChecklistModalOpen(false);
+        alert('Checklist diário realizado com sucesso!');
+      }
   };
 
   if (loadingVehicles) {

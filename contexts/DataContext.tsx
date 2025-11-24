@@ -48,7 +48,7 @@ interface DataContextType {
   addVehicle: (vehicle: Partial<Vehicle>) => Promise<void>;
   updateVehicle: (vehicle: Partial<Vehicle>) => Promise<void>;
   deleteVehicle: (id: string) => Promise<void>;
-  addChecklist: (checklist: DailyChecklist) => Promise<void>;
+  addChecklist: (checklist: DailyChecklist) => Promise<boolean>;
 
   // Funções Financeiras
   addTransaction: (transaction: FinancialTransaction) => void;
@@ -479,18 +479,27 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const addChecklist = async (checklist: DailyChecklist) => {
-    if (!authUser) return;
+  const addChecklist = async (checklist: DailyChecklist): Promise<boolean> => {
+    if (!authUser) {
+        alert("Erro: Usuário não autenticado.");
+        return false;
+    }
     const { error: checklistError } = await supabase.from('daily_checklists').insert([{ ...checklist, user_id: authUser.id }]);
     if (checklistError) {
       console.error('Error adding checklist:', checklistError);
-      return;
+      alert(`Erro ao salvar o checklist: ${checklistError.message}`);
+      return false;
     }
     
     const { error: vehicleError } = await supabase.from('vehicles').update({ current_km: checklist.odometer }).eq('id', checklist.vehicle_id);
-    if (vehicleError) console.error('Error updating vehicle KM:', vehicleError);
+    if (vehicleError) {
+        console.error('Error updating vehicle KM:', vehicleError);
+        // Non-critical error, we can still proceed but should inform the user.
+        alert(`Checklist salvo, mas houve um erro ao atualizar o KM do veículo: ${vehicleError.message}`);
+    }
 
     await Promise.all([fetchChecklists(), fetchVehicles()]);
+    return true;
   };
 
   const addTransaction = (transaction: FinancialTransaction) => setTransactions(prev => [transaction, ...prev]);
