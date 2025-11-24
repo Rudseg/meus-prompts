@@ -138,7 +138,6 @@ const Vehicles: React.FC = () => {
       }
 
       const newChecklist: DailyChecklist = {
-          id: Math.random().toString(36).substr(2, 9),
           date: new Date().toISOString(),
           vehicle_id: checklistForm.vehicleId,
           technician_id: checklistForm.technicianId,

@@ -224,7 +224,7 @@ export interface ChecklistItem {
 }
 
 export interface DailyChecklist {
-  id: string;
+  id?: string;
   vehicle_id: string;
   technician_id: string;
   date: string; // ISO String
