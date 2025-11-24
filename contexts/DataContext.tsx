@@ -488,12 +488,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
     }
 
-    // 1. Insert and get the new row back
-    const { data: newChecklist, error: checklistError } = await supabase
+    // Step 1: Insert the new checklist
+    const { error: checklistError } = await supabase
         .from('daily_checklists')
-        .insert([{ ...checklist, user_id: authUser.id }])
-        .select()
-        .single();
+        .insert([{ ...checklist, user_id: authUser.id }]);
 
     if (checklistError) {
         console.error('Error adding checklist:', checklistError);
@@ -501,12 +499,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
     }
 
-    // 2. Update local checklists state
-    if (newChecklist) {
-        setChecklists(prev => [newChecklist, ...prev].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-    }
-
-    // 3. Update vehicle KM in DB
+    // Step 2: Update the vehicle's KM
     const { error: vehicleError } = await supabase
         .from('vehicles')
         .update({ current_km: checklist.odometer })
@@ -514,20 +507,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (vehicleError) {
         console.error('Error updating vehicle KM:', vehicleError);
+        // Don't block success, just warn the user
         alert(`Checklist salvo, mas houve um erro ao atualizar o KM do veículo: ${vehicleError.message}`);
-    } else {
-        // 4. Update local vehicles state
-        setVehicles(prevVehicles => 
-            prevVehicles.map(v => 
-                v.id === checklist.vehicle_id 
-                ? { ...v, current_km: checklist.odometer } 
-                : v
-            )
-        );
     }
-    
+
+    // Step 3: Re-fetch ALL data to ensure UI consistency. This is the most robust way.
+    await fetchChecklists();
+    await fetchVehicles(); // Also re-fetch vehicles to show updated KM
+
     return true;
-  };
+};
 
   const addTransaction = (transaction: FinancialTransaction) => setTransactions(prev => [transaction, ...prev]);
   const updateTransaction = (transaction: FinancialTransaction) => setTransactions(prev => prev.map(t => t.id === transaction.id ? transaction : t));
