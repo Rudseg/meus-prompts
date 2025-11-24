@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button, Input } from '../components/Common';
@@ -157,6 +156,15 @@ const Login: React.FC = () => {
               )}
             </Button>
           </form>
+        </div>
+
+        <div className="text-center pb-8 px-8">
+            <p className="text-sm text-gray-500">
+                Não tem uma conta?{' '}
+                <Link to="#" className="font-medium text-blue-600 hover:text-blue-700">
+                    Cadastre-se
+                </Link>
+            </p>
         </div>
 
         <div className="bg-gray-50 px-8 py-4 border-t border-gray-100 text-center">
