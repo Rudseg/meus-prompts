@@ -4,7 +4,7 @@ import { User, UserRole, Product } from '../types';
 import { supabase } from '../src/integrations/supabase/client';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
-import { ShieldCheck, ShieldAlert, UserCheck, UserX, Edit, Trash2, Phone, Mail, Plus, X, Package, ArrowRight, ArrowLeft, Camera, User as UserIcon } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, UserCheck, UserX, Edit, Trash2, Phone, Mail, Plus, X, Package, ArrowRight, ArrowLeft, Camera, User as UserIcon, Truck } from 'lucide-react';
 import { formatUserRole } from '../src/utils/helpers';
 
 const Team: React.FC = () => {
@@ -18,8 +18,10 @@ const Team: React.FC = () => {
   const [formData, setFormData] = useState<any>({});
 
   // Inventory Modal State
+  const [inventoryTab, setInventoryTab] = useState<'supply' | 'return'>('supply');
   const [selectedProductId, setSelectedProductId] = useState('');
   const [transferQty, setTransferQty] = useState(1);
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, number>>({});
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -27,8 +29,6 @@ const Team: React.FC = () => {
 
   const handleOpenUserModal = (user?: any) => {
     if (user) {
-      // The user object from context has `name`, but Supabase has `first_name`, `last_name`.
-      // We need to handle both for the form.
       const [firstName, ...lastNameParts] = user.name ? user.name.split(' ') : ['', ''];
       const lastName = lastNameParts.join(' ');
 
@@ -49,6 +49,7 @@ const Team: React.FC = () => {
 
   const handleOpenInventoryModal = (user: User) => {
     setSelectedUser(user);
+    setInventoryTab('supply');
     setIsInventoryModalOpen(true);
   };
 
@@ -97,19 +98,16 @@ const Team: React.FC = () => {
     }
     
     setIsUserModalOpen(false);
-    // Data will be re-fetched by the context, no need for local fetch
   };
 
   const handleUpdateApproval = async (userId: string, is_approved: boolean) => {
     const { error } = await supabase.from('profiles').update({ is_approved }).eq('id', userId);
     if (error) alert('Erro ao atualizar status.');
-    // Data will be re-fetched by the context
   };
 
   const handleDeleteUser = async (userId: string) => {
     if (window.confirm('A exclusão de um usuário é uma ação crítica e deve ser feita com cuidado. Por segurança, esta ação deve ser realizada por uma função de servidor. Este botão simula a remoção da lista.')) {
-      // This is a UI-only removal for simulation. A real delete would need a server-side function.
-      // The context will eventually re-sync, but this provides immediate feedback.
+      // UI-only removal for simulation
     }
   };
 
@@ -121,8 +119,9 @@ const Team: React.FC = () => {
   };
 
   const handleReturn = async (productId: string, quantity: number) => {
-    if (!selectedUser) return;
+    if (!selectedUser || !quantity || quantity <= 0) return;
     await returnStockFromTechnicianToWarehouse(selectedUser.id, productId, quantity);
+    setReturnQuantities(prev => ({...prev, [productId]: 0}));
   };
 
   const usersToDisplay = isAdmin ? technicians : technicians.filter(u => u.id === currentUser?.id);
@@ -194,7 +193,6 @@ const Team: React.FC = () => {
         ))}
       </div>
 
-      {/* User Modal */}
       {isUserModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <Card className="w-full max-w-lg" title={formData.id ? 'Editar Usuário' : 'Novo Usuário'} action={<button onClick={() => setIsUserModalOpen(false)}><X /></button>}>
@@ -255,49 +253,96 @@ const Team: React.FC = () => {
         </div>
       )}
 
-      {/* Inventory Modal */}
       {isInventoryModalOpen && selectedUser && (() => {
         const freshSelectedUser = technicians.find(t => t.id === selectedUser.id);
         if (!freshSelectedUser) return null;
+        const totalItems = freshSelectedUser.vehicleInventory?.reduce((acc, item) => acc + item.quantity, 0) || 0;
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-            <Card className="w-full max-w-2xl" title={`Estoque de ${freshSelectedUser.name}`} action={<button onClick={() => setIsInventoryModalOpen(false)}><X /></button>}>
-              <div className="grid grid-cols-2 gap-6">
-                {/* Transferir para o técnico */}
-                <div className="space-y-4 p-4 border rounded-lg">
-                  <h4 className="font-bold flex items-center gap-2"><ArrowRight className="text-emerald-500"/> Transferir para o Veículo</h4>
-                  <select className="w-full rounded-lg border border-gray-300 p-2" value={selectedProductId} onChange={e => setSelectedProductId(e.target.value)}>
-                    <option value="">Selecione um produto...</option>
-                    {products.map((p: Product) => <option key={p.id} value={p.id}>{p.name} (Estoque: {p.totalQuantity})</option>)}
-                  </select>
-                  <Input type="number" label="Quantidade" value={transferQty} onChange={e => setTransferQty(parseInt(e.target.value))} min="1" />
-                  <Button onClick={handleTransfer} className="w-full">Transferir</Button>
-                </div>
-                {/* Estoque do técnico */}
-                <div className="space-y-2 p-4 border rounded-lg bg-gray-50">
-                  <h4 className="font-bold flex items-center gap-2"><Package /> Itens no Veículo</h4>
-                  {(!freshSelectedUser.vehicleInventory || freshSelectedUser.vehicleInventory.length === 0) ? <p className="text-sm text-gray-500">Nenhum item.</p> : (
-                    <ul className="divide-y">
-                      {freshSelectedUser.vehicleInventory.map((item: any) => {
-                        const product = products.find((p: Product) => p.id === item.productId);
-                        return (
-                          <li key={item.productId} className="py-2 flex justify-between items-center">
-                            <div>
-                              <p className="font-medium text-sm">{product?.name}</p>
-                              <p className="text-xs text-gray-500">Qtd: {item.quantity}</p>
-                            </div>
-                            <Button size="sm" variant="ghost" onClick={() => handleReturn(item.productId, item.quantity)} title="Devolver ao estoque central">
-                              <ArrowLeft className="w-4 h-4 text-blue-500"/>
-                            </Button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto flex flex-col">
+              <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+                <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                  <Truck className="w-6 h-6 text-emerald-600" />
+                  Gestão de Estoque - {freshSelectedUser.name}
+                </h2>
+                <button onClick={() => setIsInventoryModalOpen(false)}><X className="w-6 h-6 text-gray-400 hover:text-gray-600" /></button>
+              </div>
+
+              <div className="px-6 pt-4 border-b border-gray-200">
+                <div className="flex gap-6">
+                  <button onClick={() => setInventoryTab('supply')} className={`flex items-center gap-2 pb-3 border-b-2 text-sm font-medium ${inventoryTab === 'supply' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                    <ArrowRight className="w-4 h-4" /> Abastecer Veículo
+                  </button>
+                  <button onClick={() => setInventoryTab('return')} className={`flex items-center gap-2 pb-3 border-b-2 text-sm font-medium ${inventoryTab === 'return' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                    <ArrowLeft className="w-4 h-4" /> Devolver ao Estoque
+                  </button>
                 </div>
               </div>
-            </Card>
+
+              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 bg-gray-50/50">
+                {inventoryTab === 'supply' ? (
+                  <div className="bg-emerald-50 p-6 rounded-xl border border-emerald-200 space-y-4">
+                    <h3 className="font-bold text-emerald-800">Saída do Galpão → Carro</h3>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 mb-1 block">Produto Disponível no Galpão</label>
+                      <select className="w-full rounded-lg border border-gray-300 p-2" value={selectedProductId} onChange={e => setSelectedProductId(e.target.value)}>
+                        <option value="">Selecione um produto...</option>
+                        {products.filter(p => p.totalQuantity > 0).map((p: Product) => <option key={p.id} value={p.id}>{p.name} (Estoque: {p.totalQuantity})</option>)}
+                      </select>
+                    </div>
+                    <Input type="number" label="Quantidade" value={transferQty} onChange={e => setTransferQty(parseInt(e.target.value))} min="1" />
+                    <Button onClick={handleTransfer} className="w-full">Confirmar Abastecimento</Button>
+                  </div>
+                ) : (
+                  <div className="bg-blue-50 p-6 rounded-xl border border-blue-200 space-y-3">
+                    <h3 className="font-bold text-blue-800">Devolução do Carro → Galpão</h3>
+                    {(!freshSelectedUser.vehicleInventory || freshSelectedUser.vehicleInventory.length === 0) ? <p className="text-sm text-gray-500 text-center py-4">Veículo vazio.</p> : (
+                      freshSelectedUser.vehicleInventory.map(item => {
+                        const product = products.find(p => p.id === item.productId);
+                        if (!product) return null;
+                        return (
+                          <div key={item.productId} className="bg-white p-3 rounded-lg border flex items-center justify-between">
+                            <div>
+                              <p className="font-medium text-sm">{product.name}</p>
+                              <p className="text-xs text-gray-500">No carro: {item.quantity} {product.unit}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Input type="number" className="w-20 py-1" value={returnQuantities[item.productId] || ''} onChange={e => setReturnQuantities({...returnQuantities, [item.productId]: parseInt(e.target.value)})} max={item.quantity} min="1" placeholder="Qtd." />
+                              <Button size="sm" variant="secondary" onClick={() => handleReturn(item.productId, returnQuantities[item.productId] || 0)}>Devolver</Button>
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-bold text-gray-800">Inventário Atual do Veículo</h3>
+                    <Badge className="bg-gray-200 text-gray-700">Total Itens: {totalItems}</Badge>
+                  </div>
+                  <div className="space-y-2 max-h-96 overflow-y-auto pr-2">
+                    {(!freshSelectedUser.vehicleInventory || freshSelectedUser.vehicleInventory.length === 0) ? <p className="text-sm text-gray-500 text-center py-8">Nenhum item no veículo.</p> : (
+                      freshSelectedUser.vehicleInventory.map(item => {
+                        const product = products.find(p => p.id === item.productId);
+                        if (!product) return null;
+                        return (
+                          <div key={item.productId} className="bg-white p-3 rounded-lg border flex justify-between items-center">
+                            <div>
+                              <p className="font-medium">{product.name}</p>
+                              <p className="text-xs text-gray-500 font-mono">{product.sku}</p>
+                            </div>
+                            <Badge className="bg-blue-100 text-blue-800 text-sm">{item.quantity} {product.unit}</Badge>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         );
       })()}
