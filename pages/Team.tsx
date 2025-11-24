@@ -5,6 +5,7 @@ import { supabase } from '../src/integrations/supabase/client';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { ShieldCheck, ShieldAlert, UserCheck, UserX, Edit, Trash2, Phone, Mail, Plus, X, Package, ArrowRight, ArrowLeft, Camera, User as UserIcon } from 'lucide-react';
+import { formatUserRole } from '../src/utils/helpers';
 
 const Team: React.FC = () => {
   const { user: currentUser } = useAuth();
@@ -192,7 +193,7 @@ const Team: React.FC = () => {
               <img src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.first_name}+${user.last_name}`} alt={user.name} className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md mb-4 mx-auto" />
               <h3 className="font-bold text-gray-900 text-lg">{`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email}</h3>
               
-              <Badge className="mt-2 bg-blue-100 text-blue-800 border-blue-200">{user.role}</Badge>
+              <Badge className="mt-2 bg-blue-100 text-blue-800 border-blue-200">{formatUserRole(user.role)}</Badge>
               
               <div className="mt-4 w-full space-y-2 text-left border-t pt-4">
                 <div className="flex items-center gap-2 text-sm text-gray-600"><Mail className="w-4 h-4 text-gray-400" />{user.email}</div>

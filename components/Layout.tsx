@@ -26,6 +26,7 @@ import {
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { UserRole } from '../types';
+import { formatUserRole } from '../src/utils/helpers';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -130,7 +131,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-white truncate">{currentUser.name}</p>
-              <p className="text-xs text-slate-400 truncate">{currentUser.role}</p>
+              <p className="text-xs text-slate-400 truncate">{formatUserRole(currentUser.role)}</p>
             </div>
             <button onClick={handleLogout} className="text-slate-400 hover:text-red-400 transition-colors">
               <LogOut className="w-5 h-5" />

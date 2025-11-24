@@ -24,7 +24,7 @@ export enum OSPriority {
 
 export enum UserRole {
   ADMIN = 'Administrador',
-  TECHNICIAN = 'Técnico',
+  TECHNICIAN = 'technician',
   CLIENT = 'Cliente',
 }
 
