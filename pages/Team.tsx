@@ -21,7 +21,8 @@ const Team: React.FC = () => {
   const [inventoryTab, setInventoryTab] = useState<'supply' | 'return'>('supply');
   const [selectedProductId, setSelectedProductId] = useState('');
   const [transferQty, setTransferQty] = useState(1);
-  const [returnQuantities, setReturnQuantities] = useState<Record<string, number>>({});
+  const [returnProductId, setReturnProductId] = useState('');
+  const [returnQty, setReturnQty] = useState(1);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +51,10 @@ const Team: React.FC = () => {
   const handleOpenInventoryModal = (user: User) => {
     setSelectedUser(user);
     setInventoryTab('supply');
+    setSelectedProductId('');
+    setTransferQty(1);
+    setReturnProductId('');
+    setReturnQty(1);
     setIsInventoryModalOpen(true);
   };
 
@@ -118,10 +123,16 @@ const Team: React.FC = () => {
     setTransferQty(1);
   };
 
-  const handleReturn = async (productId: string, quantity: number) => {
-    if (!selectedUser || !quantity || quantity <= 0) return;
-    await returnStockFromTechnicianToWarehouse(selectedUser.id, productId, quantity);
-    setReturnQuantities(prev => ({...prev, [productId]: 0}));
+  const handleReturn = async () => {
+    if (!selectedUser || !returnProductId || returnQty <= 0) return;
+    const itemInVehicle = selectedUser.vehicleInventory?.find(item => item.productId === returnProductId);
+    if (!itemInVehicle || returnQty > itemInVehicle.quantity) {
+        alert('Quantidade de devolução excede o estoque do veículo.');
+        return;
+    }
+    await returnStockFromTechnicianToWarehouse(selectedUser.id, returnProductId, returnQty);
+    setReturnProductId('');
+    setReturnQty(1);
   };
 
   const usersToDisplay = isAdmin ? technicians : technicians.filter(u => u.id === currentUser?.id);
@@ -274,7 +285,7 @@ const Team: React.FC = () => {
                   <button onClick={() => setInventoryTab('supply')} className={`flex items-center gap-2 pb-3 border-b-2 text-sm font-medium ${inventoryTab === 'supply' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                     <ArrowRight className="w-4 h-4" /> Abastecer Veículo
                   </button>
-                  <button onClick={() => setInventoryTab('return')} className={`flex items-center gap-2 pb-3 border-b-2 text-sm font-medium ${inventoryTab === 'return' ? 'border-emerald-500 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                  <button onClick={() => setInventoryTab('return')} className={`flex items-center gap-2 pb-3 border-b-2 text-sm font-medium ${inventoryTab === 'return' ? 'border-red-500 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                     <ArrowLeft className="w-4 h-4" /> Devolver ao Estoque
                   </button>
                 </div>
@@ -295,26 +306,34 @@ const Team: React.FC = () => {
                     <Button onClick={handleTransfer} className="w-full">Confirmar Abastecimento</Button>
                   </div>
                 ) : (
-                  <div className="bg-blue-50 p-6 rounded-xl border border-blue-200 space-y-3">
-                    <h3 className="font-bold text-blue-800">Devolução do Carro → Galpão</h3>
-                    {(!freshSelectedUser.vehicleInventory || freshSelectedUser.vehicleInventory.length === 0) ? <p className="text-sm text-gray-500 text-center py-4">Veículo vazio.</p> : (
-                      freshSelectedUser.vehicleInventory.map(item => {
-                        const product = products.find(p => p.id === item.productId);
-                        if (!product) return null;
-                        return (
-                          <div key={item.productId} className="bg-white p-3 rounded-lg border flex items-center justify-between">
-                            <div>
-                              <p className="font-medium text-sm">{product.name}</p>
-                              <p className="text-xs text-gray-500">No carro: {item.quantity} {product.unit}</p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Input type="number" className="w-20 py-1" value={returnQuantities[item.productId] || ''} onChange={e => setReturnQuantities({...returnQuantities, [item.productId]: parseInt(e.target.value)})} max={item.quantity} min="1" placeholder="Qtd." />
-                              <Button size="sm" variant="secondary" onClick={() => handleReturn(item.productId, returnQuantities[item.productId] || 0)}>Devolver</Button>
-                            </div>
-                          </div>
-                        )
-                      })
-                    )}
+                  <div className="bg-red-50 p-6 rounded-xl border border-red-200 space-y-4">
+                    <h3 className="font-bold text-red-800">Carro → Retorno ao Galpão</h3>
+                    <div>
+                        <label className="text-sm font-medium text-gray-700 mb-1 block">Produto para Devolver (Do Carro)</label>
+                        <select 
+                            className="w-full rounded-lg border border-gray-300 p-2" 
+                            value={returnProductId} 
+                            onChange={e => setReturnProductId(e.target.value)}
+                        >
+                            <option value="">Selecione um produto...</option>
+                            {freshSelectedUser.vehicleInventory?.map(item => {
+                                const product = products.find(p => p.id === item.productId);
+                                if (!product) return null;
+                                return <option key={item.productId} value={item.productId}>{product.name} (No carro: {item.quantity})</option>
+                            })}
+                        </select>
+                    </div>
+                    <Input 
+                        type="number" 
+                        label="Quantidade" 
+                        value={returnQty} 
+                        onChange={e => setReturnQty(parseInt(e.target.value))} 
+                        min="1" 
+                        max={freshSelectedUser.vehicleInventory?.find(item => item.productId === returnProductId)?.quantity}
+                    />
+                    <Button onClick={handleReturn} className="w-full bg-red-600 hover:bg-red-700 text-white">
+                        <ArrowLeft className="w-4 h-4 mr-2" /> Confirmar Devolução
+                    </Button>
                   </div>
                 )}
 
