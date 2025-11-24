@@ -1,13 +1,11 @@
-
-
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, Button, Input } from '../components/Common';
 import { Client } from '../types';
-import { Plus, Search, Edit2, Trash2, MapPin, Phone, Loader2, Map as MapIcon, Camera, User as UserIcon, Lock } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, MapPin, Phone, Loader2, Map as MapIcon, Camera, User as UserIcon } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const Clients: React.FC = () => {
-  const { clients, addClient, updateClient, deleteClient } = useData();
+  const { clients, addClient, updateClient, deleteClient, loadingClients } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Client>>({});
@@ -26,7 +24,7 @@ const Clients: React.FC = () => {
         name: '',
         phone: '',
         email: '',
-        photoUrl: '', // Inicializa vazio
+        photoUrl: '',
         zipCode: '',
         street: '',
         number: '',
@@ -34,10 +32,8 @@ const Clients: React.FC = () => {
         city: '',
         state: '',
         address: '',
-        cpfCnpj: '',
         lat: 0,
         lng: 0,
-        password: '' // Senha inicial
       });
     }
     setIsModalOpen(true);
@@ -115,19 +111,20 @@ const Clients: React.FC = () => {
   }, [formData.street, formData.city, formData.number]);
 
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.id) {
-      updateClient(formData as Client);
+      await updateClient(formData as Client);
     } else {
-      addClient({ ...formData, id: Math.random().toString(36).substr(2, 9) } as Client);
+      const { id, ...newClientData } = formData;
+      await addClient(newClientData);
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Tem certeza que deseja remover este cliente?')) {
-      deleteClient(id);
+      await deleteClient(id);
     }
   };
 
@@ -144,8 +141,17 @@ const Clients: React.FC = () => {
 
   const filteredClients = clients.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.phone.includes(searchTerm)
+    (c.phone && c.phone.includes(searchTerm))
   );
+
+  if (loadingClients) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <p className="ml-4 text-gray-500">Carregando clientes...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -198,7 +204,7 @@ const Clients: React.FC = () => {
                 
                 <div>
                   <h3 className="font-semibold text-gray-900 truncate max-w-[150px]">{client.name}</h3>
-                  <p className="text-xs text-gray-500">ID: {client.id}</p>
+                  <p className="text-xs text-gray-500">ID: {client.id.substring(0, 8)}</p>
                 </div>
               </div>
               
@@ -255,7 +261,7 @@ const Clients: React.FC = () => {
               </div>
 
               <div className="space-y-4">
-                <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide border-b pb-2">Dados Pessoais & Acesso</h3>
+                <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide border-b pb-2">Dados Pessoais</h3>
                 <Input 
                   label="Nome Completo / Razão Social" 
                   value={formData.name} 
@@ -276,26 +282,6 @@ const Clients: React.FC = () => {
                     value={formData.email} 
                     onChange={e => setFormData({...formData, email: e.target.value})}
                   />
-                </div>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Input 
-                        label="CPF/CNPJ" 
-                        value={formData.cpfCnpj} 
-                        onChange={e => setFormData({...formData, cpfCnpj: e.target.value})}
-                    />
-                    
-                    {/* Campo de Senha para Cliente */}
-                    <div className="relative">
-                        <Input 
-                            label="Senha do Portal" 
-                            type="password"
-                            placeholder={formData.id ? "Deixe em branco para manter" : "Senha de acesso"}
-                            value={formData.password || ''} 
-                            onChange={e => setFormData({...formData, password: e.target.value})}
-                        />
-                         <Lock className="w-4 h-4 text-gray-400 absolute top-[34px] right-3" />
-                    </div>
                 </div>
               </div>
 

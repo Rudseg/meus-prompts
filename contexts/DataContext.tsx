@@ -20,15 +20,16 @@ interface DataContextType {
   posts: BlogPost[];
   loadingVehicles: boolean;
   loadingProducts: boolean;
+  loadingClients: boolean;
   
   addOrder: (order: ServiceOrder) => void;
   updateOrder: (order: ServiceOrder) => void;
   deleteOrder: (id: string) => void;
   reorderOrders: (newOrders: ServiceOrder[]) => void;
   
-  addClient: (client: Client) => void;
-  updateClient: (client: Client) => void;
-  deleteClient: (id: string) => void;
+  addClient: (client: Partial<Client>) => Promise<void>;
+  updateClient: (client: Client) => Promise<void>;
+  deleteClient: (id: string) => Promise<void>;
   
   addTechnician: (tech: User) => void;
   updateTechnician: (tech: User) => void;
@@ -77,17 +78,6 @@ interface DataContextType {
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
-
-// Mock inicial de clientes extraído das OS mocks e enriquecido
-const INITIAL_CLIENTS: Client[] = MOCK_ORDERS.map(o => ({
-  ...o.client,
-  zipCode: '01310-100', // Mock CEP
-  street: o.client.address.split(',')[0],
-  number: '1000',
-  city: 'São Paulo',
-  state: 'SP',
-  neighborhood: 'Centro'
-})).filter((v,i,a)=>a.findIndex(t=>(t.id===v.id))===i);
 
 const DEFAULT_WEBSITE_DATA: WebsiteData = {
     hero: {
@@ -198,7 +188,7 @@ const MOCK_POSTS: BlogPost[] = [
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user: authUser } = useAuth();
   const [orders, setOrders] = useState<ServiceOrder[]>(MOCK_ORDERS);
-  const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
+  const [clients, setClients] = useState<Client[]>([]);
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -219,6 +209,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [loadingVehicles, setLoadingVehicles] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingClients, setLoadingClients] = useState(true);
 
   const fetchVehicles = async () => {
     const { data, error } = await supabase.from('vehicles').select('*');
@@ -280,11 +271,24 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingProducts(false);
   };
 
+  const fetchClients = async () => {
+    setLoadingClients(true);
+    const { data, error } = await supabase.from('clients').select('*').order('created_at', { ascending: false });
+    if (error) {
+      console.error('Error fetching clients:', error);
+      alert(`Erro ao carregar clientes: ${error.message}`);
+    } else {
+      setClients(data as Client[]);
+    }
+    setLoadingClients(false);
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
       setLoadingProducts(true);
-      Promise.all([fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts()]).then(() => {
+      setLoadingClients(true);
+      Promise.all([fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -400,9 +404,36 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deleteOrder = (id: string) => setOrders(prev => prev.filter(o => o.id !== id));
   const reorderOrders = (newOrders: ServiceOrder[]) => setOrders(newOrders);
 
-  const addClient = (client: Client) => setClients(prev => [client, ...prev]);
-  const updateClient = (client: Client) => setClients(prev => prev.map(c => c.id === client.id ? client : c));
-  const deleteClient = (id: string) => setClients(prev => prev.filter(c => c.id !== id));
+  const addClient = async (client: Partial<Client>) => {
+    if (!authUser) return;
+    const { zipCode, street, number, neighborhood, city, state, ...clientData } = client;
+    const { error } = await supabase.from('clients').insert([{ ...clientData, user_id: authUser.id }]);
+    if (error) {
+      console.error('Error adding client:', error);
+      alert(`Erro ao adicionar cliente: ${error.message}`);
+    } else {
+      await fetchClients();
+    }
+  };
+  const updateClient = async (client: Client) => {
+    const { id, zipCode, street, number, neighborhood, city, state, ...clientData } = client;
+    const { error } = await supabase.from('clients').update(clientData).eq('id', id);
+    if (error) {
+      console.error('Error updating client:', error);
+      alert(`Erro ao atualizar cliente: ${error.message}`);
+    } else {
+      await fetchClients();
+    }
+  };
+  const deleteClient = async (id: string) => {
+    const { error } = await supabase.from('clients').delete().eq('id', id);
+    if (error) {
+      console.error('Error deleting client:', error);
+      alert(`Erro ao deletar cliente: ${error.message}`);
+    } else {
+      await fetchClients();
+    }
+  };
 
   const addTechnician = (tech: User) => setTechnicians(prev => [tech, ...prev]);
   const updateTechnician = (tech: User) => setTechnicians(prev => prev.map(t => t.id === tech.id ? tech : t));
@@ -674,7 +705,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,

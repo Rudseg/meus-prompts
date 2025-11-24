@@ -87,7 +87,7 @@ export interface Client {
   email?: string;
   phone: string;
   photoUrl?: string;
-  // Endereço Estruturado
+  // Endereço Estruturado (para UI)
   zipCode?: string;
   street?: string;
   number?: string;
@@ -96,11 +96,9 @@ export interface Client {
   state?: string;
   address: string;
   
-  cpfCnpj?: string;
   lat: number;
   lng: number;
   notes?: string;
-  password?: string;
 }
 
 export interface Supplier {
