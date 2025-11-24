@@ -449,32 +449,45 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       alert("Erro: Usuário não autenticado.");
       return;
     }
-    const { error } = await supabase.from('vehicles').insert([{ ...vehicle, user_id: authUser.id }]);
+    const { data, error } = await supabase
+      .from('vehicles')
+      .insert([{ ...vehicle, user_id: authUser.id }])
+      .select()
+      .single();
+
     if (error) {
       console.error('Error adding vehicle:', error);
       alert(`Erro ao adicionar veículo: ${error.message}`);
-    } else {
-      await fetchVehicles();
+    } else if (data) {
+      setVehicles(prev => [data as Vehicle, ...prev]);
       alert("Veículo adicionado com sucesso!");
     }
   };
+
   const updateVehicle = async (vehicle: Partial<Vehicle>) => {
-    const { error } = await supabase.from('vehicles').update(vehicle).eq('id', vehicle.id);
+    const { data, error } = await supabase
+      .from('vehicles')
+      .update(vehicle)
+      .eq('id', vehicle.id)
+      .select()
+      .single();
+
     if (error) {
       console.error('Error updating vehicle:', error);
       alert(`Erro ao atualizar veículo: ${error.message}`);
-    } else {
-      await fetchVehicles();
+    } else if (data) {
+      setVehicles(prev => prev.map(v => v.id === vehicle.id ? data as Vehicle : v));
       alert("Veículo atualizado com sucesso!");
     }
   };
+
   const deleteVehicle = async (id: string) => {
     const { error } = await supabase.from('vehicles').delete().eq('id', id);
     if (error) {
       console.error('Error deleting vehicle:', error);
       alert(`Erro ao deletar veículo: ${error.message}`);
     } else {
-      await fetchVehicles();
+      setVehicles(prev => prev.filter(v => v.id !== id));
       alert("Veículo removido com sucesso!");
     }
   };
@@ -487,7 +500,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
     
-    const { error: vehicleError } = await supabase.from('vehicles').update({ current_km: checklist.odometer }).eq('id', checklist.vehicleId);
+    const { error: vehicleError } = await supabase.from('vehicles').update({ current_km: checklist.odometer }).eq('id', checklist.vehicle_id);
     if (vehicleError) console.error('Error updating vehicle KM:', vehicleError);
 
     await Promise.all([fetchChecklists(), fetchVehicles()]);
