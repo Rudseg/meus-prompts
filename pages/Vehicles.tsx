@@ -1,5 +1,3 @@
-
-
 import React, { useState, useRef, useMemo } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { Vehicle, DailyChecklist, ChecklistItem, UserRole } from '../types';
@@ -20,7 +18,7 @@ const CHECKLIST_ITEMS_TEMPLATE = [
 ];
 
 const Vehicles: React.FC = () => {
-  const { vehicles, technicians, addVehicle, updateVehicle, deleteVehicle, addChecklist, checklists, currentUser } = useData();
+  const { vehicles, technicians, addVehicle, updateVehicle, deleteVehicle, addChecklist, checklists, currentUser, loadingVehicles } = useData();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
@@ -140,6 +138,10 @@ const Vehicles: React.FC = () => {
       setIsChecklistModalOpen(false);
       alert('Checklist diário realizado com sucesso!');
   };
+
+  if (loadingVehicles) {
+    return <p>Carregando frota...</p>;
+  }
 
   return (
     <div className="space-y-6">

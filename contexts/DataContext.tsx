@@ -17,7 +17,8 @@ interface DataContextType {
   settings: AppSettings;
   currentUser: User | null;
   websiteData: WebsiteData;
-  posts: BlogPost[]; 
+  posts: BlogPost[];
+  loadingVehicles: boolean;
   
   addOrder: (order: ServiceOrder) => void;
   updateOrder: (order: ServiceOrder) => void;
@@ -44,10 +45,10 @@ interface DataContextType {
   returnStockFromTechnicianToWarehouse: (technicianId: string, productId: string, quantity: number) => void;
 
   // Funções de Veículos
-  addVehicle: (vehicle: Vehicle) => void;
-  updateVehicle: (vehicle: Vehicle) => void;
-  deleteVehicle: (id: string) => void;
-  addChecklist: (checklist: DailyChecklist) => void;
+  addVehicle: (vehicle: Partial<Vehicle>) => Promise<void>;
+  updateVehicle: (vehicle: Partial<Vehicle>) => Promise<void>;
+  deleteVehicle: (id: string) => Promise<void>;
+  addChecklist: (checklist: DailyChecklist) => Promise<void>;
 
   // Funções Financeiras
   addTransaction: (transaction: FinancialTransaction) => void;
@@ -199,7 +200,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
   const [technicians, setTechnicians] = useState<User[]>(TECHNICIANS);
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
-  const [vehicles, setVehicles] = useState<Vehicle[]>(VEHICLES_MOCK);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [checklists, setChecklists] = useState<DailyChecklist[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
   const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
@@ -215,6 +216,28 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     googleDriveFolderId: '',
     googleDriveToken: ''
   });
+  const [loadingVehicles, setLoadingVehicles] = useState(true);
+
+  const fetchVehicles = async () => {
+    const { data, error } = await supabase.from('vehicles').select('*');
+    if (error) console.error('Error fetching vehicles:', error);
+    else setVehicles(data as Vehicle[]);
+  };
+
+  const fetchChecklists = async () => {
+    const { data, error } = await supabase.from('daily_checklists').select('*');
+    if (error) console.error('Error fetching checklists:', error);
+    else setChecklists(data as DailyChecklist[]);
+  };
+
+  useEffect(() => {
+    if (authUser) {
+      setLoadingVehicles(true);
+      Promise.all([fetchVehicles(), fetchChecklists()]).then(() => {
+        setLoadingVehicles(false);
+      });
+    }
+  }, [authUser]);
 
   // Helper para calcular comissão
   const calculateCommission = (order: ServiceOrder, tech: User): number => {
@@ -399,18 +422,35 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   };
 
-  const addVehicle = (vehicle: Vehicle) => setVehicles(prev => [...prev, vehicle]);
-  const updateVehicle = (vehicle: Vehicle) => setVehicles(prev => prev.map(v => v.id === vehicle.id ? vehicle : v));
-  const deleteVehicle = (id: string) => setVehicles(prev => prev.filter(v => v.id !== id));
+  const addVehicle = async (vehicle: Partial<Vehicle>) => {
+    if (!authUser) return;
+    const { error } = await supabase.from('vehicles').insert([{ ...vehicle, user_id: authUser.id }]);
+    if (error) console.error('Error adding vehicle:', error);
+    else await fetchVehicles();
+  };
+  const updateVehicle = async (vehicle: Partial<Vehicle>) => {
+    const { error } = await supabase.from('vehicles').update(vehicle).eq('id', vehicle.id);
+    if (error) console.error('Error updating vehicle:', error);
+    else await fetchVehicles();
+  };
+  const deleteVehicle = async (id: string) => {
+    const { error } = await supabase.from('vehicles').delete().eq('id', id);
+    if (error) console.error('Error deleting vehicle:', error);
+    else await fetchVehicles();
+  };
 
-  const addChecklist = (checklist: DailyChecklist) => {
-      setChecklists(prev => [checklist, ...prev]);
-      setVehicles(prev => prev.map(v => {
-          if (v.id === checklist.vehicleId) {
-              return { ...v, currentKm: Math.max(v.currentKm, checklist.odometer) };
-          }
-          return v;
-      }));
+  const addChecklist = async (checklist: DailyChecklist) => {
+    if (!authUser) return;
+    const { error: checklistError } = await supabase.from('daily_checklists').insert([{ ...checklist, user_id: authUser.id }]);
+    if (checklistError) {
+      console.error('Error adding checklist:', checklistError);
+      return;
+    }
+    
+    const { error: vehicleError } = await supabase.from('vehicles').update({ current_km: checklist.odometer }).eq('id', checklist.vehicleId);
+    if (vehicleError) console.error('Error updating vehicle KM:', vehicleError);
+
+    await Promise.all([fetchChecklists(), fetchVehicles()]);
   };
 
   const addTransaction = (transaction: FinancialTransaction) => setTransactions(prev => [transaction, ...prev]);
@@ -478,7 +518,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,
