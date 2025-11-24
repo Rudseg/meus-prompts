@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { Vehicle, DailyChecklist, ChecklistItem, UserRole } from '../types';
-import { Truck, Plus, Edit2, Trash2, Camera, User, ClipboardCheck, AlertTriangle, CheckCircle, Image as ImageIcon, X, Search } from 'lucide-react';
+import { Truck, Plus, Edit2, Trash2, Camera, User, ClipboardCheck, AlertTriangle, CheckCircle, Image as ImageIcon, X, Search, Eye } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const VEHICLE_STATUS_COLORS: Record<string, string> = {
@@ -22,6 +22,8 @@ const Vehicles: React.FC = () => {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [viewingChecklist, setViewingChecklist] = useState<DailyChecklist | null>(null);
   
   // State for Vehicle Form
   const [vehicleForm, setVehicleForm] = useState<Partial<Vehicle>>({});
@@ -65,7 +67,8 @@ const Vehicles: React.FC = () => {
             const techMatch = t && t.name.toLowerCase().includes(searchTermLower);
 
             return vehicleMatch || techMatch;
-        });
+        })
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [checklists, checklistSearch, isAdmin, currentUser.id, vehicles, technicians]);
 
   // Vehicle Management
@@ -130,6 +133,11 @@ const Vehicles: React.FC = () => {
           items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'unchecked' }))
       });
       setIsChecklistModalOpen(true);
+  };
+
+  const handleOpenViewModal = (checklist: DailyChecklist) => {
+    setViewingChecklist(checklist);
+    setIsViewModalOpen(true);
   };
 
   const handleChecklistPhoto = (index: number, file: File) => {
@@ -295,12 +303,13 @@ const Vehicles: React.FC = () => {
                               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Técnico</th>
                               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">KM</th>
+                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Ações</th>
                           </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
                           {filteredChecklists.length === 0 ? (
                               <tr>
-                                  <td colSpan={5} className="px-6 py-4 text-center text-gray-500 text-sm">
+                                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500 text-sm">
                                       Nenhum checklist encontrado.
                                   </td>
                               </tr>
@@ -313,7 +322,7 @@ const Vehicles: React.FC = () => {
                               return (
                                   <tr key={checklist.id}>
                                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                                          {new Date(checklist.date).toLocaleString()}
+                                          {new Date(checklist.date).toLocaleDateString('pt-BR')}
                                       </td>
                                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                                           {v?.model} ({v?.plate})
@@ -332,6 +341,11 @@ const Vehicles: React.FC = () => {
                                       </td>
                                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                           {checklist.odometer} km
+                                      </td>
+                                      <td className="px-6 py-4 whitespace-nowrap text-right">
+                                          <Button variant="ghost" size="sm" onClick={() => handleOpenViewModal(checklist)}>
+                                              <Eye className="w-4 h-4 mr-1" /> Ver Detalhes
+                                          </Button>
                                       </td>
                                   </tr>
                               );
@@ -573,6 +587,43 @@ const Vehicles: React.FC = () => {
                           </Button>
                       </div>
                   </form>
+              </div>
+          </div>
+      )}
+
+      {/* Modal Visualizar Checklist */}
+      {isViewModalOpen && viewingChecklist && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col">
+                  <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+                      <h2 className="text-xl font-bold text-gray-900">Detalhes do Checklist</h2>
+                      <button onClick={() => setIsViewModalOpen(false)}><X className="w-6 h-6 text-gray-400" /></button>
+                  </div>
+                  <div className="p-6 space-y-4">
+                      <div className="grid grid-cols-2 gap-4 text-sm bg-gray-50 p-4 rounded-lg">
+                          <p><strong>Veículo:</strong> {vehicles.find(v => v.id === viewingChecklist.vehicle_id)?.model}</p>
+                          <p><strong>Técnico:</strong> {technicians.find(t => t.id === viewingChecklist.technician_id)?.name}</p>
+                          <p><strong>Data:</strong> {new Date(viewingChecklist.date).toLocaleDateString('pt-BR')}</p>
+                          <p><strong>Odômetro:</strong> {viewingChecklist.odometer} km</p>
+                      </div>
+                      <div className="space-y-3">
+                          {viewingChecklist.items.map((item, index) => (
+                              <div key={index} className="border-b border-gray-100 pb-3">
+                                  <div className="flex items-center justify-between">
+                                      <span className="font-medium">{item.name}</span>
+                                      {item.status === 'ok' && <Badge className="bg-green-100 text-green-800">OK</Badge>}
+                                      {item.status === 'issue' && <Badge className="bg-red-100 text-red-800">Problema</Badge>}
+                                      {item.status === 'unchecked' && <Badge className="bg-gray-100 text-gray-800">Não Verificado</Badge>}
+                                  </div>
+                                  {item.photoUrl && (
+                                      <a href={item.photoUrl} target="_blank" rel="noopener noreferrer">
+                                          <img src={item.photoUrl} alt={`Evidência para ${item.name}`} className="mt-2 rounded-lg max-h-40 cursor-pointer" />
+                                      </a>
+                                  )}
+                              </div>
+                          ))}
+                      </div>
+                  </div>
               </div>
           </div>
       )}
