@@ -230,6 +230,7 @@ export interface DailyChecklist {
   date: string; // ISO String
   odometer: number;
   items: ChecklistItem[];
+  created_at?: string;
 }
 
 // --- NOVOS TIPOS PARA FINANCEIRO ---

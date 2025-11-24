@@ -322,7 +322,9 @@ const Vehicles: React.FC = () => {
                               return (
                                   <tr key={checklist.id}>
                                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                                          {new Date(checklist.date).toLocaleDateString('pt-BR')}
+                                          {checklist.created_at 
+                                              ? new Date(checklist.created_at).toLocaleDateString('pt-BR')
+                                              : new Date(checklist.date).toLocaleDateString('pt-BR')}
                                       </td>
                                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                                           {v?.model} ({v?.plate})
@@ -603,7 +605,10 @@ const Vehicles: React.FC = () => {
                       <div className="grid grid-cols-2 gap-4 text-sm bg-gray-50 p-4 rounded-lg">
                           <p><strong>Veículo:</strong> {vehicles.find(v => v.id === viewingChecklist.vehicle_id)?.model}</p>
                           <p><strong>Técnico:</strong> {technicians.find(t => t.id === viewingChecklist.technician_id)?.name}</p>
-                          <p><strong>Data:</strong> {new Date(viewingChecklist.date).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                          <p><strong>Data:</strong> {viewingChecklist.created_at 
+                              ? new Date(viewingChecklist.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) 
+                              : new Date(viewingChecklist.date).toLocaleDateString('pt-BR')}
+                          </p>
                           <p><strong>Odômetro:</strong> {viewingChecklist.odometer} km</p>
                       </div>
                       <div className="space-y-3">
