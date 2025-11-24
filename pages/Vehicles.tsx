@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
-import { Vehicle, DailyChecklist, ChecklistItem, UserRole } from '../types';
-import { Truck, Plus, Edit2, Trash2, Camera, User, ClipboardCheck, AlertTriangle, CheckCircle, Image as ImageIcon, X, Search, Eye } from 'lucide-react';
+import { Vehicle, DailyChecklist, ChecklistItem, UserRole, Product } from '../types';
+import { Truck, Plus, Edit2, Trash2, Camera, User, ClipboardCheck, AlertTriangle, CheckCircle, Image as ImageIcon, X, Search, Eye, Package, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const VEHICLE_STATUS_COLORS: Record<string, string> = {
@@ -18,11 +18,13 @@ const CHECKLIST_ITEMS_TEMPLATE = [
 ];
 
 const Vehicles: React.FC = () => {
-  const { vehicles, technicians, addVehicle, updateVehicle, deleteVehicle, addChecklist, checklists, currentUser, loadingVehicles } = useData();
+  const { vehicles, technicians, addVehicle, updateVehicle, deleteVehicle, addChecklist, checklists, currentUser, loadingVehicles, products, transferStockToTechnician, returnStockFromTechnicianToWarehouse } = useData();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [isInventoryModalOpen, setIsInventoryModalOpen] = useState(false);
+  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [viewingChecklist, setViewingChecklist] = useState<DailyChecklist | null>(null);
   
   // State for Vehicle Form
@@ -43,6 +45,10 @@ const Vehicles: React.FC = () => {
   });
   
   const [checklistSearch, setChecklistSearch] = useState('');
+  
+  // Inventory Modal State
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const [transferQty, setTransferQty] = useState(1);
 
   // Filtra veículos: Admin vê tudo, Técnico vê apenas o dele
   const filteredVehicles = useMemo(() => {
@@ -178,6 +184,25 @@ const Vehicles: React.FC = () => {
         alert('Checklist diário realizado com sucesso!');
       }
   };
+  
+  // Inventory Management
+  const handleOpenInventoryModal = (vehicle: Vehicle) => {
+    setSelectedVehicle(vehicle);
+    setIsInventoryModalOpen(true);
+  };
+
+  const handleTransfer = async () => {
+    if (!selectedVehicle || !selectedVehicle.technician_id || !selectedProductId || transferQty <= 0) return;
+    await transferStockToTechnician(selectedVehicle.technician_id, selectedProductId, transferQty);
+    setSelectedProductId('');
+    setTransferQty(1);
+  };
+
+  const handleReturn = async (productId: string, quantity: number) => {
+    if (!selectedVehicle || !selectedVehicle.technician_id) return;
+    await returnStockFromTechnicianToWarehouse(selectedVehicle.technician_id, productId, quantity);
+  };
+
 
   if (loadingVehicles) {
     return <p>Carregando frota...</p>;
@@ -253,6 +278,11 @@ const Vehicles: React.FC = () => {
                               <Button variant="primary" className="flex-1 text-xs" onClick={() => handleOpenChecklist(vehicle)}>
                                   <ClipboardCheck className="w-4 h-4 mr-1" /> Checklist Diário
                               </Button>
+                              {isAdmin && tech && (
+                                <Button variant="secondary" className="text-xs" onClick={() => handleOpenInventoryModal(vehicle)}>
+                                    <Package className="w-4 h-4 mr-1" /> Gerenciar Estoque
+                                </Button>
+                              )}
                               {isAdmin && (
                                   <>
                                     <Button variant="secondary" onClick={() => handleOpenVehicleModal(vehicle)}>
@@ -632,6 +662,50 @@ const Vehicles: React.FC = () => {
               </div>
           </div>
       )}
+      
+      {/* Modal de Estoque do Veículo */}
+      {isInventoryModalOpen && selectedVehicle && (() => {
+          const tech = technicians.find(t => t.id === selectedVehicle.technician_id);
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+              <Card className="w-full max-w-2xl" title={`Estoque do Veículo: ${selectedVehicle.model} (${tech?.name})`} action={<button onClick={() => setIsInventoryModalOpen(false)}><X /></button>}>
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-4 p-4 border rounded-lg">
+                    <h4 className="font-bold flex items-center gap-2"><ArrowRight className="text-emerald-500"/> Transferir para o Veículo</h4>
+                    <select className="w-full rounded-lg border border-gray-300 p-2" value={selectedProductId} onChange={e => setSelectedProductId(e.target.value)}>
+                      <option value="">Selecione um produto...</option>
+                      {products.map((p: Product) => <option key={p.id} value={p.id}>{p.name} (Estoque: {p.totalQuantity})</option>)}
+                    </select>
+                    <Input type="number" label="Quantidade" value={transferQty} onChange={e => setTransferQty(parseInt(e.target.value))} min="1" />
+                    <Button onClick={handleTransfer} className="w-full">Transferir</Button>
+                  </div>
+                  <div className="space-y-2 p-4 border rounded-lg bg-gray-50">
+                    <h4 className="font-bold flex items-center gap-2"><Package /> Itens no Veículo</h4>
+                    {(!tech?.vehicleInventory || tech.vehicleInventory.length === 0) ? <p className="text-sm text-gray-500">Nenhum item.</p> : (
+                      <ul className="divide-y">
+                        {tech.vehicleInventory.map((item: any) => {
+                          const product = products.find((p: Product) => p.id === item.productId);
+                          return (
+                            <li key={item.productId} className="py-2 flex justify-between items-center">
+                              <div>
+                                <p className="font-medium text-sm">{product?.name}</p>
+                                <p className="text-xs text-gray-500">Qtd: {item.quantity}</p>
+                              </div>
+                              <Button size="sm" variant="ghost" onClick={() => handleReturn(item.productId, item.quantity)} title="Devolver ao estoque central">
+                                <ArrowLeft className="w-4 h-4 text-blue-500"/>
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            </div>
+          );
+      })()}
+
     </div>
   );
 };

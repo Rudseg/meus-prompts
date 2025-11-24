@@ -9,7 +9,7 @@ import { formatUserRole } from '../src/utils/helpers';
 
 const Team: React.FC = () => {
   const { user: currentUser } = useAuth();
-  const { products, transferStockToTechnician, returnStockFromTechnicianToWarehouse } = useData();
+  const { products, transferStockToTechnician, returnStockFromTechnicianToWarehouse, technicians, updateTechnician } = useData();
   
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +44,11 @@ const Team: React.FC = () => {
   useEffect(() => {
     fetchUsers();
   }, []);
+  
+  useEffect(() => {
+    setUsers(technicians);
+  }, [technicians]);
+
 
   const handleOpenUserModal = (user?: any) => {
     if (user) {
@@ -123,32 +128,18 @@ const Team: React.FC = () => {
     }
   };
 
-  const handleTransfer = () => {
+  const handleTransfer = async () => {
     if (!selectedUser || !selectedProductId || transferQty <= 0) return;
-    transferStockToTechnician(selectedUser.id, selectedProductId, transferQty);
-    // Simular atualização local para feedback imediato
-    const updatedUser = { ...selectedUser };
-    if (!updatedUser.vehicleInventory) updatedUser.vehicleInventory = [];
-    const itemIndex = updatedUser.vehicleInventory.findIndex((i: any) => i.productId === selectedProductId);
-    if (itemIndex > -1) {
-      updatedUser.vehicleInventory[itemIndex].quantity += transferQty;
-    } else {
-      updatedUser.vehicleInventory.push({ productId: selectedProductId, quantity: transferQty });
-    }
-    setSelectedUser(updatedUser);
-    setUsers(users.map(u => u.id === updatedUser.id ? updatedUser : u));
+    await transferStockToTechnician(selectedUser.id, selectedProductId, transferQty);
+    // A UI será atualizada pelo DataContext
+    setSelectedProductId('');
+    setTransferQty(1);
   };
 
-  const handleReturn = (productId: string, quantity: number) => {
+  const handleReturn = async (productId: string, quantity: number) => {
     if (!selectedUser) return;
-    returnStockFromTechnicianToWarehouse(selectedUser.id, productId, quantity);
-    // Simular atualização local
-    const updatedUser = { ...selectedUser };
-    updatedUser.vehicleInventory = updatedUser.vehicleInventory.map((i: any) => 
-      i.productId === productId ? { ...i, quantity: i.quantity - quantity } : i
-    ).filter((i: any) => i.quantity > 0);
-    setSelectedUser(updatedUser);
-    setUsers(users.map(u => u.id === updatedUser.id ? updatedUser : u));
+    await returnStockFromTechnicianToWarehouse(selectedUser.id, productId, quantity);
+    // A UI será atualizada pelo DataContext
   };
 
   if (loading) return <p>Carregando equipe...</p>;
@@ -190,8 +181,8 @@ const Team: React.FC = () => {
                 )}
               </div>
 
-              <img src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.first_name}+${user.last_name}`} alt={user.name} className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md mb-4 mx-auto" />
-              <h3 className="font-bold text-gray-900 text-lg">{`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email}</h3>
+              <img src={user.avatarUrl || `https://ui-avatars.com/api/?name=${user.name}`} alt={user.name} className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md mb-4 mx-auto" />
+              <h3 className="font-bold text-gray-900 text-lg">{user.name || user.email}</h3>
               
               <Badge className="mt-2 bg-blue-100 text-blue-800 border-blue-200">{formatUserRole(user.role)}</Badge>
               
@@ -287,7 +278,7 @@ const Team: React.FC = () => {
       {/* Inventory Modal */}
       {isInventoryModalOpen && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <Card className="w-full max-w-2xl" title={`Estoque de ${selectedUser.first_name}`} action={<button onClick={() => setIsInventoryModalOpen(false)}><X /></button>}>
+          <Card className="w-full max-w-2xl" title={`Estoque de ${selectedUser.name}`} action={<button onClick={() => setIsInventoryModalOpen(false)}><X /></button>}>
             <div className="grid grid-cols-2 gap-6">
               {/* Transferir para o técnico */}
               <div className="space-y-4 p-4 border rounded-lg">

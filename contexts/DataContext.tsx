@@ -41,9 +41,9 @@ interface DataContextType {
   addProduct: (product: Partial<Product>) => Promise<void>;
   updateProduct: (product: Product) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
-  transferStockToTechnician: (technicianId: string, productId: string, quantity: number) => void;
+  transferStockToTechnician: (technicianId: string, productId: string, quantity: number) => Promise<void>;
   removeStockFromTechnician: (technicianId: string, productId: string, quantity: number) => void;
-  returnStockFromTechnicianToWarehouse: (technicianId: string, productId: string, quantity: number) => void;
+  returnStockFromTechnicianToWarehouse: (technicianId: string, productId: string, quantity: number) => Promise<void>;
 
   // Funções de Veículos
   addVehicle: (vehicle: Partial<Vehicle>) => Promise<void>;
@@ -248,7 +248,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         avatarUrl: profile.avatar_url || `https://ui-avatars.com/api/?name=${profile.first_name}+${profile.last_name}`,
         is_approved: profile.is_approved,
         commissionConfig: profile.commissionConfig,
-        vehicleInventory: profile.vehicleInventory,
+        vehicleInventory: profile.vehicle_inventory || [],
       }));
       const allTechniciansAndAdmins = formattedUsers.filter(
         u => u.role === UserRole.TECHNICIAN || u.role === UserRole.ADMIN
@@ -464,30 +464,35 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const transferStockToTechnician = (technicianId: string, productId: string, quantity: number) => {
-    setProducts(prev => prev.map(p => {
-        if (p.id === productId) {
-            return { ...p, totalQuantity: p.totalQuantity - quantity };
-        }
-        return p;
-    }));
+  const transferStockToTechnician = async (technicianId: string, productId: string, quantity: number) => {
+    const tech = technicians.find(t => t.id === technicianId);
+    const product = products.find(p => p.id === productId);
+    if (!tech || !product) return;
 
-    setTechnicians(prev => prev.map(tech => {
-        if (tech.id === technicianId) {
-            const currentInventory = tech.vehicleInventory || [];
-            const itemIndex = currentInventory.findIndex(i => i.productId === productId);
-            
-            let newInventory;
-            if (itemIndex >= 0) {
-                newInventory = [...currentInventory];
-                newInventory[itemIndex].quantity += quantity;
-            } else {
-                newInventory = [...currentInventory, { productId, quantity }];
-            }
-            return { ...tech, vehicleInventory: newInventory };
-        }
-        return tech;
-    }));
+    // Optimistic UI update
+    const newProductQuantity = product.totalQuantity - quantity;
+    setProducts(prev => prev.map(p => p.id === productId ? { ...p, totalQuantity: newProductQuantity } : p));
+
+    const currentInventory = tech.vehicleInventory || [];
+    const itemIndex = currentInventory.findIndex(i => i.productId === productId);
+    let newInventory;
+    if (itemIndex >= 0) {
+        newInventory = [...currentInventory];
+        newInventory[itemIndex].quantity += quantity;
+    } else {
+        newInventory = [...currentInventory, { productId, quantity }];
+    }
+    setTechnicians(prev => prev.map(t => t.id === technicianId ? { ...t, vehicleInventory: newInventory } : t));
+
+    // Database update
+    const { error: techError } = await supabase.from('profiles').update({ vehicle_inventory: newInventory }).eq('id', technicianId);
+    const { error: productError } = await supabase.from('products').update({ total_quantity: newProductQuantity }).eq('id', productId);
+
+    if (techError || productError) {
+        alert('Erro ao sincronizar com o banco de dados. A página será recarregada.');
+        await fetchUsers();
+        await fetchProducts();
+    }
   };
 
   const removeStockFromTechnician = (technicianId: string, productId: string, quantity: number) => {
@@ -507,15 +512,30 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   };
 
-  const returnStockFromTechnicianToWarehouse = (technicianId: string, productId: string, quantity: number) => {
-    removeStockFromTechnician(technicianId, productId, quantity);
+  const returnStockFromTechnicianToWarehouse = async (technicianId: string, productId: string, quantity: number) => {
+    const tech = technicians.find(t => t.id === technicianId);
+    const product = products.find(p => p.id === productId);
+    if (!tech || !product) return;
 
-    setProducts(prev => prev.map(p => {
-        if (p.id === productId) {
-            return { ...p, totalQuantity: p.totalQuantity + quantity };
-        }
-        return p;
-    }));
+    // Optimistic UI update
+    const newProductQuantity = product.totalQuantity + quantity;
+    setProducts(prev => prev.map(p => p.id === productId ? { ...p, totalQuantity: newProductQuantity } : p));
+
+    const currentInventory = tech.vehicleInventory || [];
+    const newInventory = currentInventory
+        .map(item => item.productId === productId ? { ...item, quantity: item.quantity - quantity } : item)
+        .filter(item => item.quantity > 0);
+    setTechnicians(prev => prev.map(t => t.id === technicianId ? { ...t, vehicleInventory: newInventory } : t));
+
+    // Database update
+    const { error: techError } = await supabase.from('profiles').update({ vehicle_inventory: newInventory }).eq('id', technicianId);
+    const { error: productError } = await supabase.from('products').update({ total_quantity: newProductQuantity }).eq('id', productId);
+
+    if (techError || productError) {
+        alert('Erro ao sincronizar com o banco de dados. A página será recarregada.');
+        await fetchUsers();
+        await fetchProducts();
+    }
   };
 
   const addVehicle = async (vehicle: Partial<Vehicle>) => {
