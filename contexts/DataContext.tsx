@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Client, ServiceOrder, User, AppSettings, UserRole, Product, StockItem, Vehicle, DailyChecklist, FinancialTransaction, Supplier, Budget, OSStatus, ServiceType, OSPriority, WebsiteData, BlogPost } from '../types';
-import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, PRODUCTS, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS, MOCK_BUDGETS } from '../constants';
+import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS, MOCK_BUDGETS } from '../constants';
 import { useAuth } from './AuthContext';
 import { supabase } from '../src/integrations/supabase/client';
 
@@ -19,6 +19,7 @@ interface DataContextType {
   websiteData: WebsiteData;
   posts: BlogPost[];
   loadingVehicles: boolean;
+  loadingProducts: boolean;
   
   addOrder: (order: ServiceOrder) => void;
   updateOrder: (order: ServiceOrder) => void;
@@ -37,9 +38,9 @@ interface DataContextType {
   updateWebsiteData: (data: WebsiteData) => void;
   
   // Funções de Estoque
-  addProduct: (product: Product) => void;
-  updateProduct: (product: Product) => void;
-  deleteProduct: (id: string) => void;
+  addProduct: (product: Partial<Product>) => Promise<void>;
+  updateProduct: (product: Product) => Promise<void>;
+  deleteProduct: (id: string) => Promise<void>;
   transferStockToTechnician: (technicianId: string, productId: string, quantity: number) => void;
   removeStockFromTechnician: (technicianId: string, productId: string, quantity: number) => void;
   returnStockFromTechnicianToWarehouse: (technicianId: string, productId: string, quantity: number) => void;
@@ -199,7 +200,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [orders, setOrders] = useState<ServiceOrder[]>(MOCK_ORDERS);
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
   const [technicians, setTechnicians] = useState<User[]>([]);
-  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [products, setProducts] = useState<Product[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [checklists, setChecklists] = useState<DailyChecklist[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
@@ -217,6 +218,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     googleDriveToken: ''
   });
   const [loadingVehicles, setLoadingVehicles] = useState(true);
+  const [loadingProducts, setLoadingProducts] = useState(true);
 
   const fetchVehicles = async () => {
     const { data, error } = await supabase.from('vehicles').select('*');
@@ -255,10 +257,23 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const fetchProducts = async () => {
+    setLoadingProducts(true);
+    const { data, error } = await supabase.from('products').select('*');
+    if (error) {
+      console.error('Error fetching products:', error);
+      alert(`Erro ao carregar produtos: ${error.message}`);
+    } else {
+      setProducts(data as Product[]);
+    }
+    setLoadingProducts(false);
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
-      Promise.all([fetchVehicles(), fetchChecklists(), fetchUsers()]).then(() => {
+      setLoadingProducts(true);
+      Promise.all([fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -389,9 +404,33 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updatePost = (post: BlogPost) => setPosts(prev => prev.map(p => p.id === post.id ? post : p));
   const deletePost = (id: string) => setPosts(prev => prev.filter(p => p.id !== id));
 
-  const addProduct = (product: Product) => setProducts(prev => [...prev, product]);
-  const updateProduct = (product: Product) => setProducts(prev => prev.map(p => p.id === product.id ? product : p));
-  const deleteProduct = (id: string) => setProducts(prev => prev.filter(p => p.id !== id));
+  const addProduct = async (product: Partial<Product>) => {
+    if (!authUser) return;
+    const { error } = await supabase.from('products').insert([{ ...product, user_id: authUser.id }]);
+    if (error) {
+      alert(`Erro ao adicionar produto: ${error.message}`);
+    } else {
+      await fetchProducts();
+    }
+  };
+
+  const updateProduct = async (product: Product) => {
+    const { error } = await supabase.from('products').update(product).eq('id', product.id);
+    if (error) {
+      alert(`Erro ao atualizar produto: ${error.message}`);
+    } else {
+      await fetchProducts();
+    }
+  };
+
+  const deleteProduct = async (id: string) => {
+    const { error } = await supabase.from('products').delete().eq('id', id);
+    if (error) {
+      alert(`Erro ao deletar produto: ${error.message}`);
+    } else {
+      await fetchProducts();
+    }
+  };
 
   const transferStockToTechnician = (technicianId: string, productId: string, quantity: number) => {
     setProducts(prev => prev.map(p => {
@@ -583,7 +622,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,

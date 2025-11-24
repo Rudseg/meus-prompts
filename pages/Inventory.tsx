@@ -1,13 +1,11 @@
-
-
 import React, { useState, useRef } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { Product, UserRole } from '../types';
-import { Plus, Search, Edit2, Trash2, Package, Tag, AlertTriangle, Camera, Image as ImageIcon } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Package, Tag, AlertTriangle, Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const Inventory: React.FC = () => {
-  const { products, addProduct, updateProduct, deleteProduct, currentUser } = useData();
+  const { products, addProduct, updateProduct, deleteProduct, currentUser, loadingProducts } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Product>>({});
@@ -38,7 +36,8 @@ const Inventory: React.FC = () => {
     if (formData.id) {
       updateProduct(formData as Product);
     } else {
-      addProduct({ ...formData, id: Math.random().toString(36).substr(2, 9) } as Product);
+      const { id, ...newProduct } = formData;
+      addProduct(newProduct);
     }
     setIsModalOpen(false);
   };
@@ -64,6 +63,15 @@ const Inventory: React.FC = () => {
     p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.sku.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  if (loadingProducts) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <p className="ml-4 text-gray-500">Carregando estoque do banco de dados...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
