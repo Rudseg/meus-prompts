@@ -56,9 +56,10 @@ interface CardProps {
   className?: string;
   title?: string;
   action?: React.ReactNode;
+  contentClassName?: string;
 }
 
-export const Card: React.FC<CardProps> = ({ children, className = '', title, action }) => {
+export const Card: React.FC<CardProps> = ({ children, className = '', title, action, contentClassName = 'p-6' }) => {
   return (
     <div className={`bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden ${className}`}>
       {(title || action) && (
@@ -67,7 +68,7 @@ export const Card: React.FC<CardProps> = ({ children, className = '', title, act
           {action && <div>{action}</div>}
         </div>
       )}
-      <div className="p-6">
+      <div className={contentClassName}>
         {children}
       </div>
     </div>

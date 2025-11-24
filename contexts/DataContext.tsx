@@ -488,9 +488,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
     }
 
-    const { error: checklistError } = await supabase
+    // 1. Insert and get the new row back
+    const { data: newChecklist, error: checklistError } = await supabase
         .from('daily_checklists')
-        .insert([{ ...checklist, user_id: authUser.id }]);
+        .insert([{ ...checklist, user_id: authUser.id }])
+        .select()
+        .single();
 
     if (checklistError) {
         console.error('Error adding checklist:', checklistError);
@@ -498,6 +501,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
     }
 
+    // 2. Update local checklists state
+    if (newChecklist) {
+        setChecklists(prev => [newChecklist, ...prev].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+    }
+
+    // 3. Update vehicle KM in DB
     const { error: vehicleError } = await supabase
         .from('vehicles')
         .update({ current_km: checklist.odometer })
@@ -506,11 +515,17 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (vehicleError) {
         console.error('Error updating vehicle KM:', vehicleError);
         alert(`Checklist salvo, mas houve um erro ao atualizar o KM do veículo: ${vehicleError.message}`);
+    } else {
+        // 4. Update local vehicles state
+        setVehicles(prevVehicles => 
+            prevVehicles.map(v => 
+                v.id === checklist.vehicle_id 
+                ? { ...v, current_km: checklist.odometer } 
+                : v
+            )
+        );
     }
     
-    await fetchChecklists();
-    await fetchVehicles();
-
     return true;
   };
 

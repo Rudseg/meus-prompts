@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { Vehicle, DailyChecklist, ChecklistItem, UserRole } from '../types';
-import { Truck, Plus, Edit2, Trash2, Camera, User, ClipboardCheck, AlertTriangle, CheckCircle, Image as ImageIcon, X } from 'lucide-react';
+import { Truck, Plus, Edit2, Trash2, Camera, User, ClipboardCheck, AlertTriangle, CheckCircle, Image as ImageIcon, X, Search } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const VEHICLE_STATUS_COLORS: Record<string, string> = {
@@ -39,6 +39,8 @@ const Vehicles: React.FC = () => {
       odometer: 0,
       items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'unchecked' }))
   });
+  
+  const [checklistSearch, setChecklistSearch] = useState('');
 
   // Filtra veículos: Admin vê tudo, Técnico vê apenas o dele
   const filteredVehicles = useMemo(() => {
@@ -49,6 +51,22 @@ const Vehicles: React.FC = () => {
   }, [vehicles, currentUser]);
 
   const isAdmin = currentUser.role === UserRole.ADMIN;
+
+  const filteredChecklists = useMemo(() => {
+    return checklists
+        .filter(c => isAdmin || c.technician_id === currentUser.id)
+        .filter(c => {
+            if (!checklistSearch) return true;
+            const v = vehicles.find(veh => veh.id === c.vehicle_id);
+            const t = technicians.find(tec => tec.id === c.technician_id);
+            const searchTermLower = checklistSearch.toLowerCase();
+            
+            const vehicleMatch = v && (v.model.toLowerCase().includes(searchTermLower) || v.plate.toLowerCase().includes(searchTermLower));
+            const techMatch = t && t.name.toLowerCase().includes(searchTermLower);
+
+            return vehicleMatch || techMatch;
+        });
+  }, [checklists, checklistSearch, isAdmin, currentUser.id, vehicles, technicians]);
 
   // Vehicle Management
   const handleOpenVehicleModal = (vehicle?: Vehicle) => {
@@ -255,7 +273,19 @@ const Vehicles: React.FC = () => {
       {/* Histórico Recente de Checklists */}
       <div className="mt-8">
           <h2 className="text-lg font-bold text-gray-900 mb-4">Checklists Recentes</h2>
-          <Card>
+          <Card contentClassName="p-0">
+              <div className="p-4 border-b border-gray-200">
+                  <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                      <input 
+                          type="text"
+                          placeholder="Buscar por veículo ou técnico..."
+                          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm"
+                          value={checklistSearch}
+                          onChange={e => setChecklistSearch(e.target.value)}
+                      />
+                  </div>
+              </div>
               <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                       <thead className="bg-gray-50">
@@ -268,13 +298,13 @@ const Vehicles: React.FC = () => {
                           </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
-                          {checklists.length === 0 ? (
+                          {filteredChecklists.length === 0 ? (
                               <tr>
                                   <td colSpan={5} className="px-6 py-4 text-center text-gray-500 text-sm">
-                                      Nenhum checklist realizado ainda.
+                                      Nenhum checklist encontrado.
                                   </td>
                               </tr>
-                          ) : checklists.filter(c => isAdmin || c.technician_id === currentUser.id).map(checklist => {
+                          ) : filteredChecklists.map(checklist => {
                               const v = vehicles.find(veh => veh.id === checklist.vehicle_id);
                               const t = technicians.find(tec => tec.id === checklist.technician_id);
                               const hasIssues = checklist.items.some(i => i.status === 'issue');
