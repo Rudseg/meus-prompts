@@ -37,7 +37,7 @@ const Vehicles: React.FC = () => {
       vehicleId: '',
       technicianId: '',
       odometer: 0,
-      items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'ok' }))
+      items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'unchecked' }))
   });
 
   // Filtra veículos: Admin vê tudo, Técnico vê apenas o dele
@@ -109,7 +109,7 @@ const Vehicles: React.FC = () => {
           vehicleId: vehicle.id,
           technicianId: vehicle.technician_id || '',
           odometer: vehicle.current_km,
-          items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'ok' }))
+          items: CHECKLIST_ITEMS_TEMPLATE.map(name => ({ name, status: 'unchecked' }))
       });
       setIsChecklistModalOpen(true);
   };
@@ -131,6 +131,12 @@ const Vehicles: React.FC = () => {
           return;
       }
       
+      const isAnyItemSelected = checklistForm.items.some(item => item.status !== 'unchecked');
+      if (!isAnyItemSelected) {
+          alert('Por favor, verifique pelo menos um item do checklist.');
+          return;
+      }
+
       const newChecklist: DailyChecklist = {
           id: Math.random().toString(36).substr(2, 9),
           date: new Date().toISOString(),
@@ -449,6 +455,7 @@ const Vehicles: React.FC = () => {
                                   value={checklistForm.technicianId}
                                   onChange={e => setChecklistForm({...checklistForm, technicianId: e.target.value})}
                                   disabled={!isAdmin && !!currentUser.id} // Técnico não muda se for ele mesmo
+                                  required
                                >
                                   <option value="">Selecione quem está fazendo...</option>
                                   {technicians.map(t => (
@@ -464,7 +471,9 @@ const Vehicles: React.FC = () => {
                               <div key={index} className="bg-gray-50 p-4 rounded-xl border border-gray-200">
                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
                                       <span className="font-medium text-gray-900 flex items-center gap-2">
-                                          <CheckCircle className="w-4 h-4 text-emerald-500" />
+                                          {item.status === 'ok' && <CheckCircle className="w-4 h-4 text-emerald-500" />}
+                                          {item.status === 'issue' && <AlertTriangle className="w-4 h-4 text-red-500" />}
+                                          {item.status === 'unchecked' && <div className="w-4 h-4 rounded-full border-2 border-gray-300" />}
                                           {item.name}
                                       </span>
                                       

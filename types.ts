@@ -218,7 +218,7 @@ export interface Vehicle {
 
 export interface ChecklistItem {
   name: string;
-  status: 'ok' | 'issue';
+  status: 'ok' | 'issue' | 'unchecked';
   photoUrl?: string;
   notes?: string;
 }
