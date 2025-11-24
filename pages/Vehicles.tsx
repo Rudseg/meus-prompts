@@ -308,6 +308,7 @@ const Vehicles: React.FC = () => {
                               const v = vehicles.find(veh => veh.id === checklist.vehicle_id);
                               const t = technicians.find(tec => tec.id === checklist.technician_id);
                               const hasIssues = checklist.items.some(i => i.status === 'issue');
+                              const isFullyChecked = checklist.items.every(i => i.status !== 'unchecked');
                               
                               return (
                                   <tr key={checklist.id}>
@@ -323,8 +324,10 @@ const Vehicles: React.FC = () => {
                                       <td className="px-6 py-4 whitespace-nowrap">
                                           {hasIssues ? (
                                               <Badge className="bg-red-100 text-red-800">Problema Identificado</Badge>
-                                          ) : (
+                                          ) : isFullyChecked ? (
                                               <Badge className="bg-green-100 text-green-800">Tudo OK</Badge>
+                                          ) : (
+                                              <Badge className="bg-yellow-100 text-yellow-800">Incompleto</Badge>
                                           )}
                                       </td>
                                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
