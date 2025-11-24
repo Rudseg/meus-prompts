@@ -388,17 +388,23 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       used_parts: order.usedParts,
       labor_items: order.laborItems,
     };
-    const { error } = await supabase.from('service_orders').insert([dataToInsert]);
+    const { data, error } = await supabase.from('service_orders').insert([dataToInsert]).select().single();
     if (error) {
       console.error('Error adding service order:', error);
       alert(`Erro ao adicionar OS: ${error.message}`);
-    } else {
-      await fetchOrders();
+    } else if (data) {
+      const newFormattedOrder = {
+        ...data,
+        osNumber: data.os_number,
+        technicianId: data.technician_id,
+        usedParts: data.used_parts,
+        laborItems: data.labor_items,
+      } as ServiceOrder;
+      setOrders(prevOrders => [newFormattedOrder, ...prevOrders]);
     }
   };
   
   const updateOrder = async (order: ServiceOrder) => {
-    const originalOrder = orders.find(o => o.id === order.id);
     const dataToUpdate = {
       os_number: order.osNumber,
       client: order.client,
@@ -415,15 +421,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       finalization: order.finalization,
       waitingClientValidation: order.waitingClientValidation,
     };
-    const { error } = await supabase.from('service_orders').update(dataToUpdate).eq('id', order.id);
+    const { data, error } = await supabase.from('service_orders').update(dataToUpdate).eq('id', order.id).select().single();
     if (error) {
       console.error('Error updating service order:', error);
       alert(`Erro ao atualizar OS: ${error.message}`);
-    } else {
-      if (originalOrder && originalOrder.status !== OSStatus.FINISHED && order.status === OSStatus.FINISHED) {
-        // ... (lógica de transação financeira)
-      }
-      await fetchOrders();
+    } else if (data) {
+      const updatedFormattedOrder = {
+        ...data,
+        osNumber: data.os_number,
+        technicianId: data.technician_id,
+        usedParts: data.used_parts,
+        laborItems: data.labor_items,
+      } as ServiceOrder;
+      setOrders(prevOrders => prevOrders.map(o => o.id === order.id ? updatedFormattedOrder : o));
     }
   };
 
@@ -433,7 +443,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Error deleting service order:', error);
       alert(`Erro ao deletar OS: ${error.message}`);
     } else {
-      await fetchOrders();
+      setOrders(prevOrders => prevOrders.filter(o => o.id !== id));
     }
   };
   const reorderOrders = (newOrders: ServiceOrder[]) => setOrders(newOrders);
@@ -695,32 +705,27 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateBudget = (budget: Budget) => setBudgets(prev => prev.map(b => b.id === budget.id ? budget : b));
   const deleteBudget = (id: string) => setBudgets(prev => prev.filter(b => b.id !== id));
   
-  const approveBudget = (id: string) => {
-      setBudgets(prev => {
-          const budget = prev.find(b => b.id === id);
-          if (budget && budget.status !== 'approved') {
-              const newOrder: ServiceOrder = {
-                  id: Math.random().toString(36).substr(2, 9),
-                  osNumber: `${new Date().getFullYear()}-${orders.length + 100}`,
-                  client: budget.client,
-                  technicianId: budget.technicianId,
-                  type: ServiceType.INSTALLATION,
-                  priority: OSPriority.NORMAL,
-                  status: OSStatus.PENDING,
-                  date: new Date().toISOString(),
-                  value: budget.totalValue,
-                  description: `Origem: Orçamento Aprovado. \n${budget.description}`,
-                  attachments: budget.attachments,
-                  usedParts: [],
-                  laborItems: [], 
-                  originBudgetId: budget.id
-              };
-              addOrder(newOrder);
-              
-              return prev.map(b => b.id === id ? { ...b, status: 'approved' } : b);
-          }
-          return prev;
-      });
+  const approveBudget = async (id: string) => {
+      const budget = budgets.find(b => b.id === id);
+      if (budget && budget.status !== 'approved') {
+          const newOrder: Partial<ServiceOrder> = {
+              osNumber: `${new Date().getFullYear()}-${orders.length + 100}`,
+              client: budget.client,
+              technicianId: budget.technicianId,
+              type: ServiceType.INSTALLATION,
+              priority: OSPriority.NORMAL,
+              status: OSStatus.PENDING,
+              date: new Date().toISOString(),
+              value: budget.totalValue,
+              description: `Origem: Orçamento Aprovado. \n${budget.description}`,
+              attachments: budget.attachments,
+              usedParts: [],
+              laborItems: [], 
+              originBudgetId: budget.id
+          };
+          await addOrder(newOrder);
+          setBudgets(prev => prev.map(b => b.id === id ? { ...b, status: 'approved' } : b));
+      }
   };
 
   const updateCurrentUser = async (userToUpdate: Partial<User>) => {
