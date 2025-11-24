@@ -57,20 +57,36 @@ const Login = () => {
                 sign_in: {
                   email_label: 'Seu e-mail',
                   password_label: 'Sua senha',
+                  email_input_placeholder: 'seu@email.com',
+                  password_input_placeholder: 'Sua senha',
                   button_label: 'Entrar',
+                  loading_button_label: 'Entrando...',
                   link_text: 'Já tem uma conta? Entre',
                 },
                 sign_up: {
                   email_label: 'Seu e-mail',
                   password_label: 'Crie uma senha',
+                  email_input_placeholder: 'seu@email.com',
+                  password_input_placeholder: 'Crie uma senha segura',
                   button_label: 'Cadastrar',
+                  loading_button_label: 'Cadastrando...',
                   link_text: 'Não tem uma conta? Cadastre-se',
+                  confirmation_text: 'Verifique seu e-mail para o link de confirmação.',
                 },
                 forgotten_password: {
                     link_text: 'Esqueceu sua senha?',
                     email_label: 'Seu e-mail',
+                    email_input_placeholder: 'seu@email.com',
                     button_label: 'Enviar instruções',
-                    password_reset_success_message: 'Verifique seu e-mail para o link de recuperação.'
+                    loading_button_label: 'Enviando...',
+                    confirmation_text: 'Verifique seu e-mail para o link de recuperação.'
+                },
+                update_password: {
+                    password_label: 'Nova senha',
+                    password_input_placeholder: 'Sua nova senha',
+                    button_label: 'Atualizar senha',
+                    loading_button_label: 'Atualizando...',
+                    confirmation_text: 'Sua senha foi atualizada.'
                 }
               },
             }}
