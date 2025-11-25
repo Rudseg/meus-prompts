@@ -88,16 +88,20 @@ const Chat: React.FC = () => {
 
     fetchMessages();
 
-    const channelName = [currentUser.id, activeChatId].sort().join('-');
     const subscription = supabase
-      .channel(`chat:${channelName}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
-        const newMessage = payload.new as ChatMessage;
-        if ((newMessage.sender_id === activeChatId && newMessage.receiver_id === currentUser.id) || 
-            (newMessage.sender_id === currentUser.id && newMessage.receiver_id === activeChatId)) {
-          setMessages(prev => [...prev, newMessage]);
+      .channel(`chat_messages_${[currentUser.id, activeChatId].sort().join('_')}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'chat_messages',
+          filter: `or(and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatId}),and(sender_id.eq.${activeChatId},receiver_id.eq.${currentUser.id}))`,
+        },
+        (payload) => {
+          setMessages((prev) => [...prev, payload.new as ChatMessage]);
         }
-      })
+      )
       .subscribe();
 
     return () => {
