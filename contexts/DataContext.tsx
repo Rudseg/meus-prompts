@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Client, ServiceOrder, User, AppSettings, UserRole, Product, StockItem, Vehicle, DailyChecklist, FinancialTransaction, Supplier, Budget, OSStatus, ServiceType, OSPriority, WebsiteData, BlogPost } from '../types';
-import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK, MOCK_TRANSACTIONS } from '../constants';
+import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK } from '../constants';
 import { useAuth } from './AuthContext';
 import { supabase } from '../src/integrations/supabase/client';
 
@@ -56,9 +56,9 @@ interface DataContextType {
   addChecklist: (checklist: DailyChecklist) => Promise<boolean>;
 
   // Funções Financeiras
-  addTransaction: (transaction: FinancialTransaction) => void;
-  updateTransaction: (transaction: FinancialTransaction) => void;
-  deleteTransaction: (id: string) => void;
+  addTransaction: (transaction: Partial<FinancialTransaction>) => Promise<void>;
+  updateTransaction: (transaction: FinancialTransaction) => Promise<void>;
+  deleteTransaction: (id: string) => Promise<void>;
   
   // Funções de Fornecedores
   addSupplier: (supplier: Partial<Supplier>) => Promise<void>;
@@ -196,7 +196,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [products, setProducts] = useState<Product[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [checklists, setChecklists] = useState<DailyChecklist[]>([]);
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
+  const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [websiteData, setWebsiteData] = useState<WebsiteData>(DEFAULT_WEBSITE_DATA);
@@ -344,13 +344,31 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingSuppliers(false);
   };
 
+  const fetchTransactions = async () => {
+    const { data, error } = await supabase.from('financial_transactions').select('*').order('created_at', { ascending: false });
+    if (error) {
+      console.error('Error fetching transactions:', error);
+    } else {
+      const formattedData = data.map(t => ({
+        ...t,
+        dueDate: t.due_date,
+        paymentDate: t.payment_date,
+        entityType: t.entity_type,
+        entityId: t.entity_id,
+        paymentMethod: t.payment_method,
+        originOsId: t.origin_os_id,
+      })) as FinancialTransaction[];
+      setTransactions(formattedData);
+    }
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
       setLoadingProducts(true);
       setLoadingClients(true);
       setLoadingSuppliers(true);
-      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets(), fetchSuppliers()]).then(() => {
+      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets(), fetchSuppliers(), fetchTransactions()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -738,9 +756,52 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
 };
 
-  const addTransaction = (transaction: FinancialTransaction) => setTransactions(prev => [transaction, ...prev]);
-  const updateTransaction = (transaction: FinancialTransaction) => setTransactions(prev => prev.map(t => t.id === transaction.id ? transaction : t));
-  const deleteTransaction = (id: string) => setTransactions(prev => prev.filter(t => t.id !== id));
+  const addTransaction = async (transaction: Partial<FinancialTransaction>) => {
+    if (!authUser) return;
+    const dataToInsert = {
+      ...transaction,
+      user_id: authUser.id,
+      due_date: transaction.dueDate,
+      payment_date: transaction.paymentDate,
+      entity_type: transaction.entityType,
+      entity_id: transaction.entityId,
+      payment_method: transaction.paymentMethod,
+    };
+    const { error } = await supabase.from('financial_transactions').insert([dataToInsert]);
+    if (error) {
+      console.error('Error adding transaction:', error);
+      alert(`Erro ao adicionar transação: ${error.message}`);
+    } else {
+      await fetchTransactions();
+    }
+  };
+  const updateTransaction = async (transaction: FinancialTransaction) => {
+    const { id, ...rest } = transaction;
+    const dataToUpdate = {
+      ...rest,
+      due_date: transaction.dueDate,
+      payment_date: transaction.paymentDate,
+      entity_type: transaction.entityType,
+      entity_id: transaction.entityId,
+      payment_method: transaction.paymentMethod,
+    };
+    const { error } = await supabase.from('financial_transactions').update(dataToUpdate).eq('id', id);
+    if (error) {
+      console.error('Error updating transaction:', error);
+      alert(`Erro ao atualizar transação: ${error.message}`);
+    } else {
+      await fetchTransactions();
+    }
+  };
+  const deleteTransaction = async (id: string) => {
+    const { error } = await supabase.from('financial_transactions').delete().eq('id', id);
+    if (error) {
+      console.error('Error deleting transaction:', error);
+      alert(`Erro ao deletar transação: ${error.message}`);
+    } else {
+      await fetchTransactions();
+    }
+  };
   
   const addSupplier = async (supplier: Partial<Supplier>) => {
     if (!authUser) return;
