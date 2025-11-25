@@ -1,8 +1,6 @@
-
-
-import React, { useState, useEffect } from 'react';
+import React, from 'react';
 import { Link, Outlet, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { Shield, CheckCircle, Menu, X, Lock, Cpu, Radio, Eye, Server, Phone, ArrowRight, Star, CreditCard, ChevronRight, MapPin, Mail, Instagram, Facebook, Linkedin, Image as ImageIcon, MessageCircle, ChevronLeft, Calendar, User, Tag, Clock, ThumbsUp, Award, Zap, Truck } from 'lucide-react';
+import { Shield, CheckCircle, Menu, X, Lock, Cpu, Radio, Eye, Server, Phone, ArrowRight, Star, CreditCard, ChevronRight, MapPin, Mail, Instagram, Facebook, Linkedin, Image as ImageIcon, MessageCircle, ChevronLeft, Calendar, User, Tag, Clock, ThumbsUp, Award, Zap, Truck, Loader2 } from 'lucide-react';
 import { Button, Card, Input } from '../components/Common';
 import { useData } from '../contexts/DataContext';
 
@@ -299,7 +297,7 @@ const ServicesCarousel: React.FC = () => {
 
 export const Home: React.FC = () => {
   const navigate = useNavigate();
-  const { websiteData, posts } = useData();
+  const { websiteData, posts, loadingPosts } = useData();
   
   // Carrossel Hero (Agora Dinâmico com Título/Desc por Slide)
   const [currentHeroImageIndex, setCurrentHeroImageIndex] = useState(0);
@@ -559,7 +557,11 @@ export const Home: React.FC = () => {
              <h2 className="text-2xl text-slate-600 font-light mb-12 uppercase tracking-wide">Últimas Notícias</h2>
 
              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 text-left">
-                 {latestPosts.length > 0 ? latestPosts.map(post => (
+                 {loadingPosts ? (
+                    <div className="col-span-full flex justify-center items-center h-40">
+                        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+                    </div>
+                 ) : latestPosts.length > 0 ? latestPosts.map(post => (
                      <div key={post.id} className="group cursor-pointer bg-white rounded-lg p-3 shadow-sm border border-slate-100 hover:shadow-md transition-all" onClick={() => navigate(`/blog/${post.id}`)}>
                          <div className="overflow-hidden rounded-sm mb-4 h-40 bg-slate-100 relative">
                              <img src={post.imageUrl} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
@@ -572,13 +574,9 @@ export const Home: React.FC = () => {
                          <span className="text-xs font-bold text-blue-600 flex items-center gap-1 border-b border-blue-100 pb-1 w-fit group-hover:border-blue-600 transition-all">LER ARTIGO <ChevronRight className="w-3 h-3"/></span>
                      </div>
                  )) : (
-                     [1,2,3,4].map(i => (
-                         <div key={i} className="group bg-white p-3 rounded-lg border border-slate-100">
-                            <div className="bg-slate-100 h-40 rounded-sm mb-4"></div>
-                            <h3 className="font-bold text-slate-900 text-sm mb-2">Artigo de Segurança {i}</h3>
-                            <p className="text-xs text-slate-500 mb-3">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
-                         </div>
-                     ))
+                    <div className="col-span-full text-center text-gray-500">
+                        Nenhum artigo publicado ainda.
+                    </div>
                  )}
              </div>
          </div>
@@ -588,7 +586,7 @@ export const Home: React.FC = () => {
 };
 
 export const Blog: React.FC = () => {
-    const { posts } = useData();
+    const { posts, loadingPosts } = useData();
     const navigate = useNavigate();
 
     return (
@@ -600,45 +598,59 @@ export const Blog: React.FC = () => {
                 </p>
             </div>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {posts.map(post => (
-                        <div key={post.id} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-xl transition-all cursor-pointer group flex flex-col" onClick={() => navigate(`/blog/${post.id}`)}>
-                            <div className="h-48 overflow-hidden relative">
-                                <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                                <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-blue-600 uppercase tracking-wide">
-                                    {post.category || 'Geral'}
+                {loadingPosts ? (
+                    <div className="flex justify-center items-center h-64">
+                        <Loader2 className="w-10 h-10 animate-spin text-emerald-500" />
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        {posts.map(post => (
+                            <div key={post.id} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-xl transition-all cursor-pointer group flex flex-col" onClick={() => navigate(`/blog/${post.id}`)}>
+                                <div className="h-48 overflow-hidden relative">
+                                    <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                    <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-blue-600 uppercase tracking-wide">
+                                        {post.category || 'Geral'}
+                                    </div>
+                                </div>
+                                <div className="p-6 flex-1 flex flex-col">
+                                    <h3 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-blue-600 transition-colors line-clamp-2">
+                                        {post.title}
+                                    </h3>
+                                    <p className="text-slate-600 text-sm mb-4 line-clamp-3 flex-1">
+                                        {post.excerpt}
+                                    </p>
+                                    <div className="flex items-center justify-between text-xs text-slate-400 pt-4 border-t border-slate-100">
+                                        <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {new Date(post.date).toLocaleDateString()}</span>
+                                        <span className="flex items-center gap-1"><User className="w-3 h-3"/> {post.author}</span>
+                                    </div>
                                 </div>
                             </div>
-                            <div className="p-6 flex-1 flex flex-col">
-                                <h3 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-blue-600 transition-colors line-clamp-2">
-                                    {post.title}
-                                </h3>
-                                <p className="text-slate-600 text-sm mb-4 line-clamp-3 flex-1">
-                                    {post.excerpt}
-                                </p>
-                                <div className="flex items-center justify-between text-xs text-slate-400 pt-4 border-t border-slate-100">
-                                    <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {new Date(post.date).toLocaleDateString()}</span>
-                                    <span className="flex items-center gap-1"><User className="w-3 h-3"/> {post.author}</span>
-                                </div>
+                        ))}
+                        {posts.length === 0 && (
+                            <div className="col-span-full text-center py-20">
+                                <p className="text-slate-500">Nenhum artigo publicado ainda.</p>
                             </div>
-                        </div>
-                    ))}
-                    {posts.length === 0 && (
-                        <div className="col-span-full text-center py-20">
-                            <p className="text-slate-500">Nenhum artigo publicado ainda.</p>
-                        </div>
-                    )}
-                </div>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );
 };
 
 export const BlogPostView: React.FC = () => {
-    const { posts } = useData();
+    const { posts, loadingPosts } = useData();
     const { id } = useParams();
     const navigate = useNavigate();
     const post = posts.find(p => p.id === id);
+
+    if (loadingPosts) {
+        return (
+            <div className="min-h-[50vh] flex flex-col items-center justify-center">
+                <Loader2 className="w-10 h-10 animate-spin text-emerald-500" />
+            </div>
+        );
+    }
 
     if (!post) return (
         <div className="min-h-[50vh] flex flex-col items-center justify-center">
