@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Client, ServiceOrder, User, AppSettings, UserRole, Product, StockItem, Vehicle, DailyChecklist, FinancialTransaction, Supplier, Budget, OSStatus, ServiceType, OSPriority, WebsiteData, BlogPost } from '../types';
-import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS, MOCK_BUDGETS } from '../constants';
+import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS } from '../constants';
 import { useAuth } from './AuthContext';
 import { supabase } from '../src/integrations/supabase/client';
 
@@ -22,13 +22,14 @@ interface DataContextType {
   loadingProducts: boolean;
   loadingClients: boolean;
   loadingOrders: boolean;
+  loadingBudgets: boolean;
   
   addOrder: (order: Partial<ServiceOrder>) => Promise<void>;
   updateOrder: (order: ServiceOrder) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
   reorderOrders: (newOrders: ServiceOrder[]) => void;
   
-  addClient: (client: Partial<Client>) => Promise<void>;
+  addClient: (client: Partial<Client>) => Promise<Client | null>;
   updateClient: (client: Client) => Promise<void>;
   deleteClient: (id: string) => Promise<void>;
   
@@ -64,10 +65,10 @@ interface DataContextType {
   deleteSupplier: (id: string) => void;
 
   // Funções de Orçamentos
-  addBudget: (budget: Budget) => void;
-  updateBudget: (budget: Budget) => void;
-  deleteBudget: (id: string) => void;
-  approveBudget: (id: string) => void;
+  addBudget: (budget: Partial<Budget>) => Promise<void>;
+  updateBudget: (budget: Budget) => Promise<void>;
+  deleteBudget: (id: string) => Promise<void>;
+  approveBudget: (id: string) => Promise<void>;
 
   // Funções de Blog
   addPost: (post: BlogPost) => void;
@@ -196,7 +197,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [checklists, setChecklists] = useState<DailyChecklist[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
   const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
-  const [budgets, setBudgets] = useState<Budget[]>(MOCK_BUDGETS);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [websiteData, setWebsiteData] = useState<WebsiteData>(DEFAULT_WEBSITE_DATA);
   const [posts, setPosts] = useState<BlogPost[]>(MOCK_POSTS);
   const [settings, setSettings] = useState<AppSettings>({
@@ -212,6 +213,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [loadingClients, setLoadingClients] = useState(true);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [loadingBudgets, setLoadingBudgets] = useState(true);
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
@@ -307,12 +309,29 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingClients(false);
   };
 
+  const fetchBudgets = async () => {
+    setLoadingBudgets(true);
+    const { data, error } = await supabase.from('budgets').select('*').order('created_at', { ascending: false });
+    if (error) {
+      console.error('Error fetching budgets:', error);
+    } else {
+      const formattedData = data.map(b => ({
+        ...b,
+        technicianId: b.technician_id,
+        validUntil: b.valid_until,
+        totalValue: b.total_value,
+      })) as Budget[];
+      setBudgets(formattedData);
+    }
+    setLoadingBudgets(false);
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
       setLoadingProducts(true);
       setLoadingClients(true);
-      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients()]).then(() => {
+      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -448,20 +467,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   const reorderOrders = (newOrders: ServiceOrder[]) => setOrders(newOrders);
 
-  const addClient = async (client: Partial<Client>) => {
-    if (!authUser) return;
+  const addClient = async (client: Partial<Client>): Promise<Client | null> => {
+    if (!authUser) return null;
     const { zipCode, street, number, neighborhood, city, state, photoUrl, ...clientData } = client;
     const dataToInsert = {
       ...clientData,
       user_id: authUser.id,
       photo_url: photoUrl
     };
-    const { error } = await supabase.from('clients').insert([dataToInsert]);
+    const { data, error } = await supabase.from('clients').insert([dataToInsert]).select().single();
     if (error) {
       console.error('Error adding client:', error);
       alert(`Erro ao adicionar cliente: ${error.message}`);
+      return null;
     } else {
       await fetchClients();
+      return data as Client;
     }
   };
   const updateClient = async (client: Client) => {
@@ -701,31 +722,106 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateSupplier = (supplier: Supplier) => setSuppliers(prev => prev.map(s => s.id === supplier.id ? supplier : s));
   const deleteSupplier = (id: string) => setSuppliers(prev => prev.filter(s => s.id !== id));
 
-  const addBudget = (budget: Budget) => setBudgets(prev => [budget, ...prev]);
-  const updateBudget = (budget: Budget) => setBudgets(prev => prev.map(b => b.id === budget.id ? budget : b));
-  const deleteBudget = (id: string) => setBudgets(prev => prev.filter(b => b.id !== id));
+  const addBudget = async (budget: Partial<Budget>) => {
+    if (!authUser) return;
+    const { id, technicianId, validUntil, totalValue, ...budgetData } = budget;
+    const dataToInsert = {
+      ...budgetData,
+      user_id: authUser.id,
+      technician_id: technicianId,
+      valid_until: validUntil,
+      total_value: totalValue,
+    };
+    const { data, error } = await supabase.from('budgets').insert([dataToInsert]).select().single();
+    if (error) {
+      console.error('Error adding budget:', error);
+      alert(`Erro ao adicionar orçamento: ${error.message}`);
+    } else if (data) {
+      const formattedData = {
+        ...data,
+        technicianId: data.technician_id,
+        validUntil: data.valid_until,
+        totalValue: data.total_value,
+      } as Budget;
+      setBudgets(prev => [formattedData, ...prev]);
+    }
+  };
+
+  const updateBudget = async (budget: Budget) => {
+    const { id, technicianId, validUntil, totalValue, ...budgetData } = budget;
+    const dataToUpdate = {
+      ...budgetData,
+      technician_id: technicianId,
+      valid_until: validUntil,
+      total_value: totalValue,
+    };
+    const { data, error } = await supabase.from('budgets').update(dataToUpdate).eq('id', id).select().single();
+    if (error) {
+      console.error('Error updating budget:', error);
+      alert(`Erro ao atualizar orçamento: ${error.message}`);
+    } else if (data) {
+      const formattedData = {
+        ...data,
+        technicianId: data.technician_id,
+        validUntil: data.valid_until,
+        totalValue: data.total_value,
+      } as Budget;
+      setBudgets(prev => prev.map(b => b.id === id ? formattedData : b));
+    }
+  };
+
+  const deleteBudget = async (id: string) => {
+    const { error } = await supabase.from('budgets').delete().eq('id', id);
+    if (error) {
+      console.error('Error deleting budget:', error);
+      alert(`Erro ao deletar orçamento: ${error.message}`);
+    } else {
+      setBudgets(prev => prev.filter(b => b.id !== id));
+    }
+  };
   
   const approveBudget = async (id: string) => {
-      const budget = budgets.find(b => b.id === id);
-      if (budget && budget.status !== 'approved') {
-          const newOrder: Partial<ServiceOrder> = {
-              osNumber: `${new Date().getFullYear()}-${orders.length + 100}`,
-              client: budget.client,
-              technicianId: budget.technicianId,
-              type: ServiceType.INSTALLATION,
-              priority: OSPriority.NORMAL,
-              status: OSStatus.PENDING,
-              date: new Date().toISOString(),
-              value: budget.totalValue,
-              description: `Origem: Orçamento Aprovado. \n${budget.description}`,
-              attachments: budget.attachments,
-              usedParts: [],
-              laborItems: [], 
-              originBudgetId: budget.id
-          };
-          await addOrder(newOrder);
-          setBudgets(prev => prev.map(b => b.id === id ? { ...b, status: 'approved' } : b));
+    const budget = budgets.find(b => b.id === id);
+    if (budget && budget.status !== 'approved') {
+      const { data: updatedBudgetData, error: updateError } = await supabase
+        .from('budgets')
+        .update({ status: 'approved' })
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (updateError) {
+        console.error('Error approving budget:', updateError);
+        alert(`Erro ao aprovar orçamento: ${updateError.message}`);
+        return;
       }
+
+      const newOrder: Partial<ServiceOrder> = {
+        osNumber: `${new Date().getFullYear()}-${orders.length + 100}`,
+        client: budget.client,
+        technicianId: budget.technicianId,
+        type: ServiceType.INSTALLATION,
+        priority: OSPriority.NORMAL,
+        status: OSStatus.PENDING,
+        date: new Date().toISOString(),
+        value: budget.totalValue,
+        description: `Origem: Orçamento Aprovado. \n${budget.description}`,
+        attachments: budget.attachments,
+        usedParts: [],
+        laborItems: [], 
+        originBudgetId: budget.id
+      };
+      
+      await addOrder(newOrder);
+
+      const formattedData = {
+        ...updatedBudgetData,
+        technicianId: updatedBudgetData.technician_id,
+        validUntil: updatedBudgetData.valid_until,
+        totalValue: updatedBudgetData.total_value,
+      } as Budget;
+      setBudgets(prev => prev.map(b => b.id === id ? formattedData : b));
+    }
   };
 
   const updateCurrentUser = async (userToUpdate: Partial<User>) => {
@@ -753,7 +849,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders, loadingBudgets,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,

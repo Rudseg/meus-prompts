@@ -1,11 +1,11 @@
 import React, { useState, useRef } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { Budget, BudgetItem, Client, UserRole } from '../types';
-import { Calculator, Plus, Edit2, Trash2, Search, FileText, CheckCircle, X, Package, User as UserIcon, Camera, Minus } from 'lucide-react';
+import { Calculator, Plus, Edit2, Trash2, Search, FileText, CheckCircle, X, Package, User as UserIcon, Camera, Minus, Loader2 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const Budgets: React.FC = () => {
-  const { budgets, addBudget, updateBudget, deleteBudget, approveBudget, clients, technicians, products, addClient, currentUser } = useData();
+  const { budgets, addBudget, updateBudget, deleteBudget, approveBudget, clients, technicians, products, addClient, currentUser, loadingBudgets } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Budget>>({});
@@ -32,7 +32,6 @@ const Budgets: React.FC = () => {
       setSelectedClientId(budget.client.id);
     } else {
       setFormData({
-        id: '',
         client: undefined,
         technicianId: isTechnician ? currentUser.id : null, // Se for técnico, já inicia com ele
         date: new Date().toISOString().split('T')[0],
@@ -97,25 +96,27 @@ const Budgets: React.FC = () => {
       setFormData({ ...formData, items: updatedItems, totalValue: newTotal });
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Tratamento de Cliente
     let clientToUse: Client | undefined;
     if (selectedClientId === 'new') {
         if(!newClientName || !newClientPhone) {
             alert('Preencha nome e telefone para o novo cliente.');
             return;
         }
-        const newClient: Client = {
-            id: Math.random().toString(36).substr(2, 9),
+        const newClientData: Partial<Client> = {
             name: newClientName,
             phone: newClientPhone,
             address: 'Endereço Pendente',
             lat: 0, 
             lng: 0
         };
-        addClient(newClient);
+        const newClient = await addClient(newClientData);
+        if (!newClient) {
+            alert('Falha ao criar novo cliente. Orçamento não salvo.');
+            return;
+        }
         clientToUse = newClient;
     } else {
         clientToUse = clients.find(c => c.id === selectedClientId);
@@ -129,26 +130,26 @@ const Budgets: React.FC = () => {
     const budgetToSave = { 
         ...formData, 
         client: clientToUse,
-        // Garantir que description e attachments existam
         description: formData.description || '',
         attachments: formData.attachments || []
-    } as Budget;
+    };
 
     if (budgetToSave.id) {
-      updateBudget(budgetToSave);
+      await updateBudget(budgetToSave as Budget);
     } else {
-      addBudget({ ...budgetToSave, id: Math.random().toString(36).substr(2, 9) });
+      const { id, ...newBudgetData } = budgetToSave;
+      await addBudget(newBudgetData);
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-      if (confirm('Excluir orçamento?')) deleteBudget(id);
+  const handleDelete = async (id: string) => {
+      if (confirm('Excluir orçamento?')) await deleteBudget(id);
   };
 
-  const handleApprove = (id: string) => {
+  const handleApprove = async (id: string) => {
       if (confirm('Aprovar orçamento? Isso criará automaticamente uma Ordem de Serviço.')) {
-          approveBudget(id);
+          await approveBudget(id);
           alert('Orçamento aprovado e OS gerada com sucesso!');
       }
   };
@@ -182,8 +183,17 @@ const Budgets: React.FC = () => {
       .filter(b => !isTechnician || b.technicianId === currentUser.id)
       .filter(b => 
           b.client.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-          b.description.toLowerCase().includes(searchTerm.toLowerCase())
+          (b.description && b.description.toLowerCase().includes(searchTerm.toLowerCase()))
       );
+
+  if (loadingBudgets) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <p className="ml-4 text-gray-500">Carregando orçamentos...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

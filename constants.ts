@@ -369,21 +369,3 @@ export const MOCK_TRANSACTIONS: FinancialTransaction[] = [
         paymentMethod: 'boleto'
     }
 ];
-
-export const MOCK_BUDGETS: Budget[] = [
-    {
-        id: 'b1',
-        client: MOCK_ORDERS[0].client,
-        technicianId: 't1',
-        date: new Date().toISOString(),
-        validUntil: new Date(Date.now() + 7 * 86400000).toISOString(),
-        status: 'sent',
-        description: 'Orçamento para troca de DVR e cabeamento.',
-        totalValue: 850.00,
-        attachments: [],
-        items: [
-            { quantity: 1, unitPrice: 400, productId: 'dvr1', customName: 'DVR 4 Canais (Estoque)' },
-            { quantity: 1, unitPrice: 450, customName: 'Mão de Obra e Instalação' }
-        ]
-    }
-];
