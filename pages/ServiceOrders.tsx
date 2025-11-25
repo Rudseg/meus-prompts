@@ -257,7 +257,7 @@ const ServiceOrders: React.FC = () => {
     const clientForRoute = clients.find(c => c.id === order.client.id);
     if (clientForRoute && clientForRoute.lat && clientForRoute.lng && clientForRoute.lat !== 0 && clientForRoute.lng !== 0) {
         const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${clientForRoute.lat},${clientForRoute.lng}&travelmode=driving`;
-        window.location.href = routeUrl;
+        window.prompt("Para ver a rota, copie este link e cole no seu navegador:", routeUrl);
     } else {
         alert('Coordenadas de GPS para este cliente não foram encontradas. Verifique o cadastro do cliente na página "Clientes" e atualize o GPS.');
     }

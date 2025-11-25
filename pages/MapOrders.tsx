@@ -101,6 +101,7 @@ const MapOrders: React.FC = () => {
       });
 
       const routeLink = getRouteLink(order.client.lat, order.client.lng);
+      const promptScript = `window.prompt('Para ver a rota, copie este link e cole no seu navegador:', '${routeLink}')`;
 
       L.marker([order.client.lat, order.client.lng], { icon: customIcon })
         .addTo(leafletMap.current)
@@ -110,7 +111,7 @@ const MapOrders: React.FC = () => {
             <h3 style="font-weight: bold; color: #111827; font-size: 14px; margin: 0 0 4px 0;">${order.client.name}</h3>
             <p style="font-size: 12px; color: #4b5563; margin: 0 0 8px 0;">${order.type}</p>
             <div style="display: flex; gap: 8px;">
-              <a href="${routeLink}" style="background-color: #10b981; color: white; font-size: 12px; padding: 6px 12px; border-radius: 4px; text-decoration: none; display: flex; align-items: center; justify-content: center; width: 100%; font-weight: 500;">
+              <a href="javascript:void(0)" onclick="${promptScript}" style="background-color: #10b981; color: white; font-size: 12px; padding: 6px 12px; border-radius: 4px; text-decoration: none; display: flex; align-items: center; justify-content: center; width: 100%; font-weight: 500;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
                 Traçar Rota
               </a>
@@ -137,7 +138,7 @@ const MapOrders: React.FC = () => {
     const clientForRoute = clients.find(c => c.id === order.client.id);
     if (clientForRoute && clientForRoute.lat && clientForRoute.lng && clientForRoute.lat !== 0 && clientForRoute.lng !== 0) {
         const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${clientForRoute.lat},${clientForRoute.lng}&travelmode=driving`;
-        window.location.href = routeUrl;
+        window.prompt("Para ver a rota, copie este link e cole no seu navegador:", routeUrl);
     } else {
         alert('Coordenadas de GPS para este cliente não foram encontradas.');
     }
