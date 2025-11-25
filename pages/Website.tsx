@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { Shield, CheckCircle, Menu, X, Lock, Cpu, Radio, Eye, Server, Phone, ArrowRight, Star, CreditCard, ChevronRight, MapPin, Mail, Instagram, Facebook, Linkedin, Image as ImageIcon, MessageCircle, ChevronLeft, Calendar, User, Tag, Clock, ThumbsUp, Award, Zap, Truck, Loader2 } from 'lucide-react';
 import { Button, Card, Input } from '../components/Common';
