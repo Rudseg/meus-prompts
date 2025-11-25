@@ -1,11 +1,11 @@
 import React, { useState, useRef } from 'react';
 import { Card, Button, Input, Badge } from '../components/Common';
 import { Product, UserRole } from '../types';
-import { Plus, Search, Edit2, Trash2, Package, Tag, AlertTriangle, Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Package, Tag, AlertTriangle, Camera, Image as ImageIcon, Loader2, Building } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const Inventory: React.FC = () => {
-  const { products, addProduct, updateProduct, deleteProduct, currentUser, loadingProducts } = useData();
+  const { products, addProduct, updateProduct, deleteProduct, currentUser, loadingProducts, suppliers } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Product>>({});
@@ -25,7 +25,8 @@ const Inventory: React.FC = () => {
         price: 0,
         totalQuantity: 0,
         unit: 'un',
-        photoUrl: ''
+        photoUrl: '',
+        supplierId: ''
       });
     }
     setIsModalOpen(true);
@@ -104,7 +105,9 @@ const Inventory: React.FC = () => {
       </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredProducts.map(product => (
+        {filteredProducts.map(product => {
+          const supplier = suppliers.find(s => s.id === product.supplierId);
+          return (
           <Card key={product.id} className="hover:border-emerald-500 transition-colors group relative flex flex-col overflow-hidden">
             {/* Imagem do Produto */}
             <div className="w-full h-32 bg-gray-100 relative flex items-center justify-center mb-2 border-b border-gray-100">
@@ -122,6 +125,12 @@ const Inventory: React.FC = () => {
                 <div>
                     <h3 className="font-semibold text-gray-900 line-clamp-1">{product.name}</h3>
                     <span className="text-xs text-gray-500">{product.category}</span>
+                    {supplier && (
+                        <div className="text-xs text-blue-600 mt-1 font-medium flex items-center gap-1">
+                            <Building className="w-3 h-3" />
+                            {supplier.tradeName || supplier.name}
+                        </div>
+                    )}
                 </div>
                 {isAdmin && (
                     <div className="flex gap-1">
@@ -153,7 +162,7 @@ const Inventory: React.FC = () => {
                 </div>
             </div>
           </Card>
-        ))}
+        )})}
       </div>
 
       {/* Modal */}
@@ -215,6 +224,20 @@ const Inventory: React.FC = () => {
                     onChange={e => setFormData({...formData, category: e.target.value})}
                     placeholder="Ex: Câmeras"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Fornecedor (Opcional)</label>
+                <select
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                    value={formData.supplierId || ''}
+                    onChange={e => setFormData({ ...formData, supplierId: e.target.value || undefined })}
+                >
+                    <option value="">Nenhum</option>
+                    {suppliers.map(s => (
+                        <option key={s.id} value={s.id}>{s.tradeName || s.name}</option>
+                    ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

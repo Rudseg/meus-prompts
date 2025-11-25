@@ -39,6 +39,7 @@ export interface Product {
   minQuantity?: number; // Estoque mínimo para alerta
   unit: string; // un, mt, kg
   photoUrl?: string; // Foto do produto
+  supplierId?: string;
 }
 
 export interface StockItem {

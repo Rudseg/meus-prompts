@@ -289,6 +289,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         totalQuantity: p.total_quantity,
         unit: p.unit,
         photoUrl: p.photo_url,
+        supplierId: p.supplier_id,
       }));
       setProducts(formattedProducts as Product[]);
     }
@@ -552,6 +553,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       total_quantity: product.totalQuantity,
       unit: product.unit,
       photo_url: product.photoUrl,
+      supplier_id: product.supplierId,
       user_id: authUser.id
     };
     const { error } = await supabase.from('products').insert([productForDb]);
@@ -572,6 +574,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       total_quantity: product.totalQuantity,
       unit: product.unit,
       photo_url: product.photoUrl,
+      supplier_id: product.supplierId,
     };
     const { error } = await supabase.from('products').update(productForDb).eq('id', product.id);
     if (error) {
