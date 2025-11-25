@@ -208,7 +208,20 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     googleMapsKey: '',
     pixKey: '',
     googleDriveFolderId: '',
-    googleDriveToken: ''
+    googleDriveToken: '',
+    incomeCategories: [
+      'Serviços Avulsos',
+      'Contratos Mensais',
+      'Venda de Produtos'
+    ],
+    expenseCategories: [
+      'Despesas Fixas (Luz, Água)',
+      'Combustível',
+      'Fornecedores (CMV)',
+      'Salários',
+      'Manutenção',
+      'Impostos'
+    ]
   });
   const [loadingVehicles, setLoadingVehicles] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -758,19 +771,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addTransaction = async (transaction: Partial<FinancialTransaction>) => {
     if (!authUser) return;
+    const { dueDate, paymentDate, entityType, entityId, paymentMethod, originOsId, ...rest } = transaction;
     const dataToInsert = {
+      ...rest,
       user_id: authUser.id,
-      description: transaction.description,
-      amount: transaction.amount,
-      type: transaction.type,
-      category: transaction.category,
-      status: transaction.status,
-      due_date: transaction.dueDate,
-      payment_date: transaction.paymentDate,
-      entity_type: transaction.entityType,
-      entity_id: transaction.entityId,
-      payment_method: transaction.paymentMethod,
-      origin_os_id: transaction.originOsId,
+      due_date: dueDate,
+      payment_date: paymentDate,
+      entity_type: entityType,
+      entity_id: entityId,
+      payment_method: paymentMethod,
+      origin_os_id: originOsId,
     };
     const { error } = await supabase.from('financial_transactions').insert([dataToInsert]);
     if (error) {
@@ -781,19 +791,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   const updateTransaction = async (transaction: FinancialTransaction) => {
-    const { id } = transaction;
+    const { id, dueDate, paymentDate, entityType, entityId, paymentMethod, originOsId, ...rest } = transaction;
     const dataToUpdate = {
-      description: transaction.description,
-      amount: transaction.amount,
-      type: transaction.type,
-      category: transaction.category,
-      status: transaction.status,
-      due_date: transaction.dueDate,
-      payment_date: transaction.paymentDate,
-      entity_type: transaction.entityType,
-      entity_id: transaction.entityId,
-      payment_method: transaction.paymentMethod,
-      origin_os_id: transaction.originOsId,
+      ...rest,
+      due_date: dueDate,
+      payment_date: paymentDate,
+      entity_type: entityType,
+      entity_id: entityId,
+      payment_method: paymentMethod,
+      origin_os_id: originOsId,
     };
     const { error } = await supabase.from('financial_transactions').update(dataToUpdate).eq('id', id);
     if (error) {

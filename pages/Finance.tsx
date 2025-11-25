@@ -5,7 +5,7 @@ import { Plus, DollarSign, ArrowUpCircle, ArrowDownCircle, Filter, Edit2, Trash2
 import { useData } from '../contexts/DataContext';
 
 const Finance: React.FC = () => {
-  const { transactions, clients, suppliers, technicians, addTransaction, updateTransaction, deleteTransaction } = useData();
+  const { transactions, clients, suppliers, technicians, addTransaction, updateTransaction, deleteTransaction, settings, updateSettings } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'income' | 'expense'>('all');
   const [formData, setFormData] = useState<Partial<FinancialTransaction>>({});
@@ -14,6 +14,10 @@ const Finance: React.FC = () => {
   // Estados de Filtros
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid' | 'overdue'>('all');
   
+  // States for category management
+  const [isManagingCategories, setIsManagingCategories] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
+
   // Resumo Financeiro
   const summary = transactions.reduce((acc, t) => {
       if (t.status === 'paid') {
@@ -48,6 +52,8 @@ const Finance: React.FC = () => {
         entityId: ''
       });
     }
+    setIsManagingCategories(false);
+    setNewCategory('');
     setIsModalOpen(true);
   };
 
@@ -84,6 +90,31 @@ const Finance: React.FC = () => {
 
   const simulateBoleto = (transaction: FinancialTransaction) => {
       alert(`Simulando geração de boleto para: ${transaction.description}\nValor: R$ ${transaction.amount.toFixed(2)}\nVencimento: ${transaction.dueDate}`);
+  };
+
+  const handleAddNewCategory = () => {
+    if (!newCategory.trim()) return;
+
+    if (formData.type === 'income') {
+        const newCategories = [...settings.incomeCategories, newCategory];
+        updateSettings({ ...settings, incomeCategories: newCategories });
+    } else {
+        const newCategories = [...settings.expenseCategories, newCategory];
+        updateSettings({ ...settings, expenseCategories: newCategories });
+    }
+    setNewCategory('');
+  };
+
+  const handleRemoveCategory = (categoryToRemove: string) => {
+      if (!confirm(`Tem certeza que deseja remover a categoria "${categoryToRemove}"?`)) return;
+
+      if (formData.type === 'income') {
+          const newCategories = settings.incomeCategories.filter(c => c !== categoryToRemove);
+          updateSettings({ ...settings, incomeCategories: newCategories });
+      } else {
+          const newCategories = settings.expenseCategories.filter(c => c !== categoryToRemove);
+          updateSettings({ ...settings, expenseCategories: newCategories });
+      }
   };
 
   const filteredTransactions = transactions
@@ -357,29 +388,21 @@ const Finance: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-4">
                           <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+                              <div className="flex justify-between items-center mb-1">
+                                  <label className="block text-sm font-medium text-gray-700">Categoria</label>
+                                  <button type="button" onClick={() => setIsManagingCategories(!isManagingCategories)} className="text-xs text-emerald-600 hover:underline">
+                                      {isManagingCategories ? 'Fechar' : 'Gerenciar'}
+                                  </button>
+                              </div>
                               <select 
                                   className="w-full rounded-lg border border-gray-300 px-3 py-2 bg-white"
                                   value={formData.category}
                                   onChange={e => setFormData({...formData, category: e.target.value})}
                               >
                                   <option value="">Selecione...</option>
-                                  {formData.type === 'income' ? (
-                                      <>
-                                          <option value="Serviços Avulsos">Serviços Avulsos</option>
-                                          <option value="Contratos Mensais">Contratos Mensais</option>
-                                          <option value="Venda de Produtos">Venda de Produtos</option>
-                                      </>
-                                  ) : (
-                                      <>
-                                          <option value="Despesas Fixas">Despesas Fixas (Luz, Água)</option>
-                                          <option value="Combustível">Combustível</option>
-                                          <option value="Fornecedores (CMV)">Fornecedores (CMV)</option>
-                                          <option value="Salários">Salários</option>
-                                          <option value="Manutenção">Manutenção</option>
-                                          <option value="Impostos">Impostos</option>
-                                      </>
-                                  )}
+                                  {(formData.type === 'income' ? settings.incomeCategories : settings.expenseCategories).map(cat => (
+                                      <option key={cat} value={cat}>{cat}</option>
+                                  ))}
                               </select>
                           </div>
                           <div>
@@ -397,6 +420,31 @@ const Finance: React.FC = () => {
                               </select>
                           </div>
                       </div>
+
+                      {isManagingCategories && (
+                          <div className="p-4 bg-gray-100 rounded-lg border border-gray-200 space-y-3 animate-fade-in">
+                              <h4 className="text-sm font-bold text-gray-600">Gerenciar Categorias de {formData.type === 'income' ? 'Entrada' : 'Saída'}</h4>
+                              <div className="max-h-32 overflow-y-auto space-y-2 pr-2">
+                                  {(formData.type === 'income' ? settings.incomeCategories : settings.expenseCategories).map(cat => (
+                                      <div key={cat} className="flex justify-between items-center bg-white p-2 rounded border">
+                                          <span className="text-sm">{cat}</span>
+                                          <button type="button" onClick={() => handleRemoveCategory(cat)} className="text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50">
+                                              <Trash2 className="w-4 h-4" />
+                                          </button>
+                                      </div>
+                                  ))}
+                              </div>
+                              <div className="flex gap-2 pt-2 border-t">
+                                  <Input 
+                                      placeholder="Nome da nova categoria..." 
+                                      value={newCategory}
+                                      onChange={e => setNewCategory(e.target.value)}
+                                      className="text-sm"
+                                  />
+                                  <Button type="button" onClick={handleAddNewCategory}>Adicionar</Button>
+                              </div>
+                          </div>
+                      )}
 
                       {/* Vínculo com Entidade (Cliente/Fornecedor/Técnico) */}
                       <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">

@@ -197,6 +197,8 @@ export interface AppSettings {
   // Google Drive Integration
   googleDriveFolderId: string;
   googleDriveToken: string;
+  incomeCategories: string[];
+  expenseCategories: string[];
 }
 
 // --- TIPOS PARA FROTA ---
