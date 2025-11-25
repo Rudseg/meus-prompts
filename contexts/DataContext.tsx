@@ -25,6 +25,7 @@ interface DataContextType {
   loadingOrders: boolean;
   loadingBudgets: boolean;
   loadingSuppliers: boolean;
+  loadingPosts: boolean;
   
   addOrder: (order: Partial<ServiceOrder>) => Promise<ServiceOrder | null>;
   updateOrder: (order: ServiceOrder) => Promise<void>;
@@ -73,15 +74,32 @@ interface DataContextType {
   approveBudget: (id: string) => Promise<ServiceOrder | null>;
 
   // Funções de Blog
-  addPost: (post: BlogPost) => void;
-  updatePost: (post: BlogPost) => void;
-  deletePost: (id: string) => void;
+  addPost: (post: Partial<BlogPost>) => Promise<void>;
+  updatePost: (post: BlogPost) => Promise<void>;
+  deletePost: (id: string) => Promise<void>;
 
   // Função de Perfil
   updateCurrentUser: (user: Partial<User>) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
+
+// Helper to convert base64 data URL to a File object
+function dataURLtoFile(dataurl: string, filename: string): File {
+    const arr = dataurl.split(',');
+    const mimeMatch = arr[0].match(/:(.*?);/);
+    if (!mimeMatch) {
+        throw new Error('Invalid data URL');
+    }
+    const mime = mimeMatch[1];
+    const bstr = atob(arr[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while(n--){
+        u8arr[n] = bstr.charCodeAt(n);
+    }
+    return new File([u8arr], filename, {type:mime});
+}
 
 const DEFAULT_WEBSITE_DATA: WebsiteData = {
     hero: {
@@ -166,29 +184,6 @@ const DEFAULT_WEBSITE_DATA: WebsiteData = {
     }
 };
 
-const MOCK_POSTS: BlogPost[] = [
-    {
-        id: '1',
-        title: 'A importância do Monitoramento 24h',
-        excerpt: 'Entenda como uma central de monitoramento pode prevenir invasões e garantir a segurança do seu patrimônio.',
-        content: 'O monitoramento 24 horas é essencial...',
-        imageUrl: 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&q=80&w=800',
-        author: 'Rudseg Team',
-        date: new Date().toISOString(),
-        category: 'Monitoramento'
-    },
-    {
-        id: '2',
-        title: 'Tecnologia em Segurança Eletrônica',
-        excerpt: 'As novidades em CFTV e Inteligência Artificial aplicadas à segurança.',
-        content: 'Câmeras inteligentes estão mudando o mercado...',
-        imageUrl: 'https://images.unsplash.com/photo-1580894732444-8ecded7900cd?auto=format&fit=crop&q=80&w=800',
-        author: 'Rudseg Team',
-        date: new Date(Date.now() - 86400000).toISOString(),
-        category: 'Tecnologia'
-    }
-];
-
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user: authUser } = useAuth();
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
@@ -201,7 +196,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [websiteData, setWebsiteData] = useState<WebsiteData>(DEFAULT_WEBSITE_DATA);
-  const [posts, setPosts] = useState<BlogPost[]>(MOCK_POSTS);
+  const [posts, setPosts] = useState<BlogPost[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
     companyName: 'Rudseg Serviços',
     companyLogo: '',
@@ -230,6 +225,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingBudgets, setLoadingBudgets] = useState(true);
   const [loadingSuppliers, setLoadingSuppliers] = useState(true);
+  const [loadingPosts, setLoadingPosts] = useState(true);
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
@@ -376,13 +372,29 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const fetchPosts = async () => {
+    setLoadingPosts(true);
+    const { data, error } = await supabase.from('blog_posts').select('*').order('date', { ascending: false });
+    if (error) {
+      console.error('Error fetching posts:', error);
+      toast.error('Erro ao carregar posts do blog.');
+    } else {
+      const formattedPosts = data.map(p => ({
+        ...p,
+        imageUrl: p.image_url,
+      })) as BlogPost[];
+      setPosts(formattedPosts);
+    }
+    setLoadingPosts(false);
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
       setLoadingProducts(true);
       setLoadingClients(true);
       setLoadingSuppliers(true);
-      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets(), fetchSuppliers(), fetchTransactions()]).then(() => {
+      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets(), fetchSuppliers(), fetchTransactions(), fetchPosts()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -570,9 +582,88 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateSettings = (newSettings: AppSettings) => setSettings(newSettings);
   const updateWebsiteData = (data: WebsiteData) => setWebsiteData(data);
 
-  const addPost = (post: BlogPost) => setPosts(prev => [post, ...prev]);
-  const updatePost = (post: BlogPost) => setPosts(prev => prev.map(p => p.id === post.id ? post : p));
-  const deletePost = (id: string) => setPosts(prev => prev.filter(p => p.id !== id));
+  const addPost = async (post: Partial<BlogPost>) => {
+    if (!authUser) return;
+    let imageUrl = post.imageUrl || '';
+
+    if (imageUrl && imageUrl.startsWith('data:image')) {
+      const file = dataURLtoFile(imageUrl, `post-image-${Date.now()}.png`);
+      const filePath = `public/${file.name}`;
+      const { error: uploadError } = await supabase.storage.from('blog_images').upload(filePath, file);
+      if (uploadError) {
+        toast.error('Erro ao enviar imagem.');
+        console.error(uploadError);
+        return;
+      }
+      const { data: urlData } = supabase.storage.from('blog_images').getPublicUrl(filePath);
+      imageUrl = urlData.publicUrl;
+    }
+
+    const { error } = await supabase.from('blog_posts').insert([{
+      title: post.title,
+      excerpt: post.excerpt,
+      content: post.content,
+      image_url: imageUrl,
+      author: post.author,
+      date: post.date,
+      category: post.category,
+      user_id: authUser.id,
+    }]);
+
+    if (error) {
+      toast.error('Erro ao criar post.');
+      console.error(error);
+    } else {
+      toast.success('Post criado com sucesso!');
+      await fetchPosts();
+    }
+  };
+
+  const updatePost = async (post: BlogPost) => {
+    let imageUrl = post.imageUrl || '';
+
+    if (imageUrl && imageUrl.startsWith('data:image')) {
+      const file = dataURLtoFile(imageUrl, `post-image-${Date.now()}.png`);
+      const filePath = `public/${file.name}`;
+      const { error: uploadError } = await supabase.storage.from('blog_images').upload(filePath, file, { upsert: true });
+      if (uploadError) {
+        toast.error('Erro ao enviar nova imagem.');
+        console.error(uploadError);
+        return;
+      }
+      const { data: urlData } = supabase.storage.from('blog_images').getPublicUrl(filePath);
+      imageUrl = urlData.publicUrl;
+    }
+
+    const { error } = await supabase.from('blog_posts').update({
+      title: post.title,
+      excerpt: post.excerpt,
+      content: post.content,
+      image_url: imageUrl,
+      author: post.author,
+      date: post.date,
+      category: post.category,
+    }).eq('id', post.id);
+
+    if (error) {
+      toast.error('Erro ao atualizar post.');
+      console.error(error);
+    } else {
+      toast.success('Post atualizado com sucesso!');
+      await fetchPosts();
+    }
+  };
+
+  const deletePost = async (id: string) => {
+    const { error } = await supabase.from('blog_posts').delete().eq('id', id);
+    if (error) {
+      toast.error('Erro ao deletar post.');
+      console.error(error);
+    } else {
+      toast.success('Post deletado com sucesso!');
+      setPosts(prev => prev.filter(p => p.id !== id));
+    }
+  };
 
   const addProduct = async (product: Partial<Product>) => {
     if (!authUser) return;
@@ -982,7 +1073,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders, loadingBudgets, loadingSuppliers,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders, loadingBudgets, loadingSuppliers, loadingPosts,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,

@@ -2,10 +2,10 @@ import React, { useState, useRef } from 'react';
 import { Card, Button, Input } from '../components/Common';
 import { useData } from '../contexts/DataContext';
 import { BlogPost } from '../types';
-import { Plus, Edit2, Trash2, Search, Image as ImageIcon, Camera, Calendar, User as UserIcon, Tag } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Image as ImageIcon, Camera, Calendar, User as UserIcon, Tag, Loader2 } from 'lucide-react';
 
 const BlogManager: React.FC = () => {
-  const { posts, addPost, updatePost, deletePost, currentUser } = useData();
+  const { posts, addPost, updatePost, deletePost, currentUser, loadingPosts } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<BlogPost>>({});
@@ -16,7 +16,6 @@ const BlogManager: React.FC = () => {
       setFormData(post);
     } else {
       setFormData({
-        id: '',
         title: '',
         excerpt: '',
         content: '',
@@ -29,19 +28,24 @@ const BlogManager: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.id) {
-      updatePost(formData as BlogPost);
+      await updatePost(formData as BlogPost);
     } else {
-      addPost({ ...formData, id: Math.random().toString(36).substr(2, 9), date: new Date().toISOString() } as BlogPost);
+      const { id, ...newPostData } = formData;
+      await addPost({ 
+        ...newPostData, 
+        author: currentUser.name,
+        date: new Date().toISOString()
+      });
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Tem certeza que deseja excluir este artigo?')) {
-      deletePost(id);
+      await deletePost(id);
     }
   };
 
@@ -58,7 +62,7 @@ const BlogManager: React.FC = () => {
 
   const filteredPosts = posts.filter(p => 
     p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.category.toLowerCase().includes(searchTerm.toLowerCase())
+    (p.category && p.category.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   return (
@@ -87,46 +91,53 @@ const BlogManager: React.FC = () => {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredPosts.map(post => (
-          <Card key={post.id} className="overflow-hidden flex flex-col hover:shadow-lg transition-shadow">
-            <div className="h-48 w-full bg-gray-100 relative">
-                {post.imageUrl ? (
-                    <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
-                ) : (
-                    <div className="flex items-center justify-center h-full text-gray-300">
-                        <ImageIcon className="w-12 h-12" />
+      {loadingPosts ? (
+        <div className="flex items-center justify-center h-64">
+            <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+            <p className="ml-4 text-gray-500">Carregando artigos...</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredPosts.map(post => (
+            <Card key={post.id} className="overflow-hidden flex flex-col hover:shadow-lg transition-shadow">
+                <div className="h-48 w-full bg-gray-100 relative">
+                    {post.imageUrl ? (
+                        <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
+                    ) : (
+                        <div className="flex items-center justify-center h-full text-gray-300">
+                            <ImageIcon className="w-12 h-12" />
+                        </div>
+                    )}
+                    <div className="absolute top-2 right-2 flex gap-2">
+                        <button onClick={() => handleOpenModal(post)} className="bg-white p-2 rounded-full shadow hover:text-emerald-600">
+                            <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => handleDelete(post.id)} className="bg-white p-2 rounded-full shadow hover:text-red-600">
+                            <Trash2 className="w-4 h-4" />
+                        </button>
                     </div>
-                )}
-                <div className="absolute top-2 right-2 flex gap-2">
-                    <button onClick={() => handleOpenModal(post)} className="bg-white p-2 rounded-full shadow hover:text-emerald-600">
-                        <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDelete(post.id)} className="bg-white p-2 rounded-full shadow hover:text-red-600">
-                        <Trash2 className="w-4 h-4" />
-                    </button>
                 </div>
-            </div>
-            <div className="p-4 flex-1 flex flex-col">
-                <div className="flex items-center gap-2 mb-2 text-xs text-emerald-600 font-bold uppercase tracking-wider">
-                    <Tag className="w-3 h-3" /> {post.category || 'Geral'}
+                <div className="p-4 flex-1 flex flex-col">
+                    <div className="flex items-center gap-2 mb-2 text-xs text-emerald-600 font-bold uppercase tracking-wider">
+                        <Tag className="w-3 h-3" /> {post.category || 'Geral'}
+                    </div>
+                    <h3 className="font-bold text-lg text-gray-900 mb-2 line-clamp-2">{post.title}</h3>
+                    <p className="text-sm text-gray-500 line-clamp-3 mb-4 flex-1">{post.excerpt}</p>
+                    
+                    <div className="flex items-center justify-between text-xs text-gray-400 pt-4 border-t border-gray-100">
+                        <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {new Date(post.date).toLocaleDateString()}</span>
+                        <span className="flex items-center gap-1"><UserIcon className="w-3 h-3"/> {post.author}</span>
+                    </div>
                 </div>
-                <h3 className="font-bold text-lg text-gray-900 mb-2 line-clamp-2">{post.title}</h3>
-                <p className="text-sm text-gray-500 line-clamp-3 mb-4 flex-1">{post.excerpt}</p>
-                
-                <div className="flex items-center justify-between text-xs text-gray-400 pt-4 border-t border-gray-100">
-                    <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {new Date(post.date).toLocaleDateString()}</span>
-                    <span className="flex items-center gap-1"><UserIcon className="w-3 h-3"/> {post.author}</span>
+            </Card>
+            ))}
+            {filteredPosts.length === 0 && (
+                <div className="col-span-full text-center py-12 text-gray-500 bg-white rounded-xl border border-dashed">
+                    Nenhum artigo encontrado.
                 </div>
-            </div>
-          </Card>
-        ))}
-        {filteredPosts.length === 0 && (
-            <div className="col-span-full text-center py-12 text-gray-500 bg-white rounded-xl border border-dashed">
-                Nenhum artigo encontrado.
-            </div>
-        )}
-      </div>
+            )}
+        </div>
+      )}
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
