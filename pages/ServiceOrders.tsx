@@ -253,8 +253,12 @@ const ServiceOrders: React.FC = () => {
     } catch (error) { console.error("Erro CEP", error); } finally { setLoadingCep(false); }
   };
 
-  const handleRoute = (destLat: number, destLng: number) => {
-     window.open(`https://www.google.com/maps/dir/?api=1&destination=${destLat},${destLng}&travelmode=driving`, '_blank');
+  const handleRoute = (destLat: number | undefined | null, destLng: number | undefined | null) => {
+    if (!destLat || !destLng || destLat === 0 || destLng === 0) {
+        alert('Coordenadas de GPS para este cliente não foram encontradas. Verifique o cadastro do cliente na página "Clientes" e atualize o GPS.');
+        return;
+    }
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${destLat},${destLng}&travelmode=driving`, '_blank');
   };
 
   const calculateTotalValue = (currentUsedParts: StockItem[], currentLaborItems: LaborItem[]): number => {
