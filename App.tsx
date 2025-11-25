@@ -21,7 +21,7 @@ import WebsiteEditor from './pages/WebsiteEditor';
 import BlogManager from './pages/BlogManager';
 import AwaitingApproval from './pages/AwaitingApproval';
 import { WebsiteLayout, Home, About, Services, Plans, Blog, BlogPostView } from './pages/Website';
-import ToastProvider from './components/ToastProvider';
+import ToastProvider from './src/components/ToastProvider';
 
 // Auth Guard Layout for System
 const ProtectedLayout = () => {
