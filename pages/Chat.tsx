@@ -88,24 +88,43 @@ const Chat: React.FC = () => {
 
     fetchMessages();
 
-    const subscription = supabase
-      .channel('public:chat_messages')
+    const channelName = `chat:${[currentUser.id, activeChatId].sort().join('-')}`;
+    const channel = supabase.channel(channelName, {
+      config: {
+        broadcast: {
+          self: true,
+        },
+      },
+    });
+
+    const subscription = channel
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
           table: 'chat_messages',
-          filter: `or(and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatId}),and(sender_id.eq.${activeChatId},receiver_id.eq.${currentUser.id}))`,
         },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new as ChatMessage]);
+          const newMessage = payload.new as ChatMessage;
+          // Ensure the message belongs to this conversation before adding
+          if (
+            (newMessage.sender_id === currentUser.id && newMessage.receiver_id === activeChatId) ||
+            (newMessage.sender_id === activeChatId && newMessage.receiver_id === currentUser.id)
+          ) {
+            setMessages((prevMessages) => {
+              if (prevMessages.find(msg => msg.id === newMessage.id)) {
+                return prevMessages;
+              }
+              return [...prevMessages, newMessage];
+            });
+          }
         }
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(subscription);
+      supabase.removeChannel(channel);
     };
   }, [activeChatId, currentUser]);
 
