@@ -29,7 +29,8 @@ const Chat: React.FC = () => {
   };
 
   useEffect(() => {
-    scrollToBottom();
+    // Adiciona um pequeno delay para garantir que o DOM foi atualizado antes de rolar
+    setTimeout(scrollToBottom, 100);
   }, [messages]);
 
   // --- LÓGICA DE PERMISSÕES DE CONTATO ---
@@ -101,30 +102,25 @@ const Chat: React.FC = () => {
 
     fetchMessages();
 
-    // 2. Set up the real-time subscription
+    // 2. Set up the real-time subscription with a unique channel
     const channel = supabase
-      .channel(`public:chat_messages`)
+      .channel(`chat_room_${[currentUser.id, activeChatId].sort().join('_')}`)
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
           table: 'chat_messages',
+          filter: `or(and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatId}),and(sender_id.eq.${activeChatId},receiver_id.eq.${currentUser.id}))`,
         },
         (payload) => {
           const newMessage = payload.new as ChatMessage;
-          // Client-side filter to ensure the message belongs to the active chat
-          if (
-            (newMessage.sender_id === currentUser.id && newMessage.receiver_id === activeChatId) ||
-            (newMessage.sender_id === activeChatId && newMessage.receiver_id === currentUser.id)
-          ) {
-            setMessages((currentMessages) => {
-              if (currentMessages.some((msg) => msg.id === newMessage.id)) {
-                return currentMessages;
-              }
-              return [...currentMessages, newMessage];
-            });
-          }
+          setMessages((currentMessages) => {
+            if (currentMessages.some((msg) => msg.id === newMessage.id)) {
+              return currentMessages;
+            }
+            return [...currentMessages, newMessage];
+          });
         }
       )
       .subscribe();
