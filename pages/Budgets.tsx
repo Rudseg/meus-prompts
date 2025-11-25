@@ -3,12 +3,14 @@ import { Card, Button, Input, Badge } from '../components/Common';
 import { Budget, BudgetItem, Client, UserRole } from '../types';
 import { Calculator, Plus, Edit2, Trash2, Search, FileText, CheckCircle, X, Package, User as UserIcon, Camera, Minus, Loader2 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import { useNavigate } from 'react-router-dom';
 
 const Budgets: React.FC = () => {
   const { budgets, addBudget, updateBudget, deleteBudget, approveBudget, clients, technicians, products, addClient, currentUser, loadingBudgets } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Budget>>({});
+  const navigate = useNavigate();
   
   // States para seleção de produto no modal
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -149,8 +151,13 @@ const Budgets: React.FC = () => {
 
   const handleApprove = async (id: string) => {
       if (confirm('Aprovar orçamento? Isso criará automaticamente uma Ordem de Serviço.')) {
-          await approveBudget(id);
-          alert('Orçamento aprovado e OS gerada com sucesso!');
+          const newOrder = await approveBudget(id);
+          if (newOrder) {
+            alert('Orçamento aprovado e OS gerada com sucesso! A OS será aberta para edição.');
+            navigate(`/orders?open=${newOrder.id}`);
+          } else {
+            alert('Ocorreu um erro ao gerar a Ordem de Serviço.');
+          }
       }
   };
 
@@ -344,11 +351,13 @@ const Budgets: React.FC = () => {
                       {/* Descrição e Datas */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                            <div className="md:col-span-2">
-                               <Input 
-                                  label="Descrição do Orçamento"
-                                  value={formData.description}
-                                  onChange={e => setFormData({...formData, description: e.target.value})}
-                                  placeholder="Ex: Instalação de kit câmeras 4 canais..."
+                               <label className="block text-sm font-medium text-gray-700 mb-1">Descrição do Orçamento</label>
+                               <textarea
+                                   className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-emerald-500"
+                                   rows={3}
+                                   value={formData.description}
+                                   onChange={e => setFormData({...formData, description: e.target.value})}
+                                   placeholder="Descreva o problema do cliente e a solução proposta neste orçamento..."
                                />
                            </div>
                            <Input 

@@ -24,7 +24,7 @@ interface DataContextType {
   loadingOrders: boolean;
   loadingBudgets: boolean;
   
-  addOrder: (order: Partial<ServiceOrder>) => Promise<void>;
+  addOrder: (order: Partial<ServiceOrder>) => Promise<ServiceOrder | null>;
   updateOrder: (order: ServiceOrder) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
   reorderOrders: (newOrders: ServiceOrder[]) => void;
@@ -68,7 +68,7 @@ interface DataContextType {
   addBudget: (budget: Partial<Budget>) => Promise<void>;
   updateBudget: (budget: Budget) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
-  approveBudget: (id: string) => Promise<void>;
+  approveBudget: (id: string) => Promise<ServiceOrder | null>;
 
   // Funções de Blog
   addPost: (post: BlogPost) => void;
@@ -390,8 +390,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Actions
-  const addOrder = async (order: Partial<ServiceOrder>) => {
-    if (!authUser) return;
+  const addOrder = async (order: Partial<ServiceOrder>): Promise<ServiceOrder | null> => {
+    if (!authUser) return null;
     const dataToInsert = {
       user_id: authUser.id,
       os_number: order.osNumber,
@@ -411,6 +411,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) {
       console.error('Error adding service order:', error);
       alert(`Erro ao adicionar OS: ${error.message}`);
+      return null;
     } else if (data) {
       const newFormattedOrder = {
         ...data,
@@ -420,7 +421,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         laborItems: data.labor_items,
       } as ServiceOrder;
       setOrders(prevOrders => [newFormattedOrder, ...prevOrders]);
+      return newFormattedOrder;
     }
+    return null;
   };
   
   const updateOrder = async (order: ServiceOrder) => {
@@ -780,7 +783,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   
-  const approveBudget = async (id: string) => {
+  const approveBudget = async (id: string): Promise<ServiceOrder | null> => {
     const budget = budgets.find(b => b.id === id);
     if (budget && budget.status !== 'approved') {
       const { data: updatedBudgetData, error: updateError } = await supabase
@@ -793,10 +796,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (updateError) {
         console.error('Error approving budget:', updateError);
         alert(`Erro ao aprovar orçamento: ${updateError.message}`);
-        return;
+        return null;
       }
 
-      const newOrder: Partial<ServiceOrder> = {
+      const newOrderData: Partial<ServiceOrder> = {
         osNumber: `${new Date().getFullYear()}-${orders.length + 100}`,
         client: budget.client,
         technicianId: budget.technicianId,
@@ -812,7 +815,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         originBudgetId: budget.id
       };
       
-      await addOrder(newOrder);
+      const newOrder = await addOrder(newOrderData);
 
       const formattedData = {
         ...updatedBudgetData,
@@ -821,7 +824,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         totalValue: updatedBudgetData.total_value,
       } as Budget;
       setBudgets(prev => prev.map(b => b.id === id ? formattedData : b));
+      return newOrder;
     }
+    return null;
   };
 
   const updateCurrentUser = async (userToUpdate: Partial<User>) => {

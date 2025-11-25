@@ -6,6 +6,7 @@ import { Plus, Edit2, Trash2, MapPin, Sparkles, X, Camera, Image as ImageIcon, A
 import { analyzeServiceOrder } from '../services/geminiService';
 import { useData } from '../contexts/DataContext';
 import { RouteModal } from '../components/RouteModal';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const FINAL_CHECKLIST_TEMPLATE = [
     'Serviço executado conforme solicitado',
@@ -65,6 +66,22 @@ const ServiceOrders: React.FC = () => {
   const isTechnician = currentUser.role === UserRole.TECHNICIAN;
   const isAdmin = currentUser.role === UserRole.ADMIN;
   const isClient = currentUser.role === UserRole.CLIENT;
+
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const orderIdToOpen = params.get('open');
+    if (orderIdToOpen && orders.length > 0) {
+      const orderToOpen = orders.find(o => o.id === orderIdToOpen);
+      if (orderToOpen) {
+        handleOpenModal(orderToOpen);
+        // Limpa o parâmetro da URL para não reabrir ao atualizar
+        navigate('/orders', { replace: true });
+      }
+    }
+  }, [location.search, orders]);
 
   // --- FILTRO DE VISUALIZAÇÃO ---
   const filteredOrders = useMemo(() => {
