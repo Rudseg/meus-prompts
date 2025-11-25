@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Card, Button } from '../components/Common';
 import { MAP_PIN_COLORS, STATUS_COLORS } from '../constants';
@@ -134,11 +133,6 @@ const MapOrders: React.FC = () => {
     }
   };
 
-  const openExternalRoute = (lat: number, lng: number) => {
-      const url = getRouteLink(lat, lng);
-      window.open(url, '_blank');
-  };
-
   return (
     <div className="h-[calc(100vh-8rem)] flex flex-col lg:flex-row gap-4">
       
@@ -190,12 +184,14 @@ const MapOrders: React.FC = () => {
                             <p className="text-xs text-gray-400 truncate mb-2">{order.client.address}</p>
                         </div>
                         <div className="flex gap-2">
-                             <button 
-                                onClick={() => openExternalRoute(order.client.lat, order.client.lng)}
+                             <a 
+                                href={getRouteLink(order.client.lat, order.client.lng)}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="w-full text-xs bg-gray-100 hover:bg-emerald-100 hover:text-emerald-700 px-2 py-1.5 rounded flex items-center justify-center gap-1 text-gray-700 transition-colors font-medium"
                              >
                                 <Navigation className="w-3 h-3" /> Traçar Rota
-                             </button>
+                             </a>
                         </div>
                     </div>
                 ))}

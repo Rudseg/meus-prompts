@@ -253,15 +253,6 @@ const ServiceOrders: React.FC = () => {
     } catch (error) { console.error("Erro CEP", error); } finally { setLoadingCep(false); }
   };
 
-  const handleRoute = (clientId: string) => {
-    const client = clients.find(c => c.id === clientId);
-    if (!client || !client.lat || !client.lng || client.lat === 0 || client.lng === 0) {
-        alert('Coordenadas de GPS para este cliente não foram encontradas. Verifique o cadastro do cliente na página "Clientes" e atualize o GPS.');
-        return;
-    }
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${client.lat},${client.lng}&travelmode=driving`, '_blank');
-  };
-
   const calculateTotalValue = (currentUsedParts: StockItem[], currentLaborItems: LaborItem[]): number => {
     const partsTotal = currentUsedParts.reduce((acc, part) => {
       const prod = products.find(p => p.id === part.productId);
@@ -495,84 +486,102 @@ const ServiceOrders: React.FC = () => {
             <div className="text-center py-12 bg-white rounded-xl border border-dashed border-gray-300">
                 <p className="text-gray-500">Nenhuma ordem de serviço encontrada.</p>
             </div>
-        ) : filteredOrders.map((order, index) => (
-          <Card key={order.id} className={`transition-all ${order.priority === OSPriority.URGENT && order.status !== OSStatus.FINISHED ? 'border-l-4 border-l-red-500 bg-red-50/30' : 'hover:shadow-md'} ${order.status === OSStatus.FINISHED ? 'opacity-75 bg-gray-50' : ''}`}>
-            <div className="flex flex-col lg:flex-row gap-4">
-              {isAdmin && (
-                  <div className="hidden lg:flex flex-col justify-center items-center gap-1 border-r border-gray-100 pr-4 mr-2">
-                     <button onClick={() => moveOrder(index, 'up')} disabled={index === 0} className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-emerald-600 disabled:opacity-30"><ArrowUp className="w-4 h-4" /></button>
-                     <span className="text-[10px] font-bold text-gray-400 select-none">#{index + 1}</span>
-                     <button onClick={() => moveOrder(index, 'down')} disabled={index === orders.length - 1} className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-emerald-600 disabled:opacity-30"><ArrowDown className="w-4 h-4" /></button>
-                  </div>
-              )}
+        ) : filteredOrders.map((order, index) => {
+            const clientForRoute = clients.find(c => c.id === order.client.id);
+            const routeUrl = clientForRoute && clientForRoute.lat && clientForRoute.lng && clientForRoute.lat !== 0 && clientForRoute.lng !== 0
+                ? `https://www.google.com/maps/dir/?api=1&destination=${clientForRoute.lat},${clientForRoute.lng}&travelmode=driving`
+                : '#';
 
-              {order.attachments && order.attachments.length > 0 && (
-                  <div className="w-full lg:w-48 h-48 lg:h-auto shrink-0 relative rounded-lg overflow-hidden bg-gray-100 border border-gray-200 group cursor-pointer" onClick={() => handleOpenModal(order)}>
-                      <img src={order.attachments[0]} alt="Evidência" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                      <div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1">
-                          <ImageIcon className="w-3 h-3" /> {order.attachments.length}
+            return (
+              <Card key={order.id} className={`transition-all ${order.priority === OSPriority.URGENT && order.status !== OSStatus.FINISHED ? 'border-l-4 border-l-red-500 bg-red-50/30' : 'hover:shadow-md'} ${order.status === OSStatus.FINISHED ? 'opacity-75 bg-gray-50' : ''}`}>
+                <div className="flex flex-col lg:flex-row gap-4">
+                  {isAdmin && (
+                      <div className="hidden lg:flex flex-col justify-center items-center gap-1 border-r border-gray-100 pr-4 mr-2">
+                         <button onClick={() => moveOrder(index, 'up')} disabled={index === 0} className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-emerald-600 disabled:opacity-30"><ArrowUp className="w-4 h-4" /></button>
+                         <span className="text-[10px] font-bold text-gray-400 select-none">#{index + 1}</span>
+                         <button onClick={() => moveOrder(index, 'down')} disabled={index === orders.length - 1} className="p-1 hover:bg-gray-100 rounded text-gray-400 hover:text-emerald-600 disabled:opacity-30"><ArrowDown className="w-4 h-4" /></button>
                       </div>
-                  </div>
-              )}
-
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-2 flex-wrap">
-                  <span className="text-lg font-bold text-gray-900">#{order.osNumber}</span>
-                  <Badge className={STATUS_COLORS[order.status]}>{order.status}</Badge>
-                  <Badge className={`flex items-center gap-1 ${PRIORITY_COLORS[order.priority]}`}>
-                      {order.priority === OSPriority.URGENT && order.status !== OSStatus.FINISHED && <AlertCircle className="w-3 h-3" />}
-                      {order.priority}
-                  </Badge>
-                  <Badge className="bg-gray-100 text-gray-600 border border-gray-200">{order.type}</Badge>
-                  {order.waitingClientValidation && <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 animate-pulse">Aguardando Cliente</Badge>}
-                </div>
-                <h3 className="text-base font-semibold text-gray-800">{order.client.name}</h3>
-                <div className="flex items-center text-sm text-gray-500 mt-1"><MapPin className="w-4 h-4 mr-1 text-gray-400" /> {order.client.address}</div>
-                <p className="mt-3 text-sm text-gray-600 line-clamp-2">{order.description}</p>
-                {order.status === OSStatus.FINISHED && order.finalization && (
-                    <div className="mt-3 text-xs text-emerald-600 font-medium flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Finalizado em {new Date(order.finalization.finishedAt).toLocaleString()}</div>
-                )}
-              </div>
-
-              <div className="flex flex-col lg:items-end justify-between gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6 border-gray-100 min-w-[200px]">
-                <div className="space-y-1">
-                  <p className="text-xs text-gray-500">Técnico Responsável</p>
-                  <div className="flex items-center gap-2">
-                    {order.technicianId ? (
-                        <>
-                        <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-700">{technicians.find(t => t.id === order.technicianId)?.name.charAt(0) || '?'}</div>
-                        <span className="text-sm font-medium text-gray-700">{technicians.find(t => t.id === order.technicianId)?.name || 'Desconhecido'}</span>
-                        </>
-                    ) : ( <span className="text-sm text-gray-400 italic">Não atribuído</span> )}
-                  </div>
-                </div>
-                <div className="space-y-1">
-                    <p className="text-xs text-gray-500">Valor Total</p>
-                    <p className="text-lg font-bold text-emerald-600">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(order.value)}</p>
-                </div>
-
-                <div className="flex gap-2 w-full lg:w-auto flex-wrap">
-                   {!isClient && order.status !== OSStatus.FINISHED && (
-                       <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white w-full" onClick={() => handleOpenFinalize(order)}>
-                           <CheckCircle className="w-4 h-4 mr-2" /> Finalizar
-                       </Button>
-                   )}
-                   <Button variant="ghost" size="sm" className="flex-1 lg:flex-none text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" onClick={() => handleRoute(order.client.id)}>
-                        <Navigation className="w-4 h-4" />
-                    </Button>
-                  <Button variant="secondary" size="sm" className="flex-1 lg:flex-none" onClick={() => handleOpenModal(order)}>
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  {!isClient && !isTechnician && (
-                      <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50 hover:text-red-600" onClick={() => handleDelete(order.id)}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
                   )}
+
+                  {order.attachments && order.attachments.length > 0 && (
+                      <div className="w-full lg:w-48 h-48 lg:h-auto shrink-0 relative rounded-lg overflow-hidden bg-gray-100 border border-gray-200 group cursor-pointer" onClick={() => handleOpenModal(order)}>
+                          <img src={order.attachments[0]} alt="Evidência" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                          <div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded-md flex items-center gap-1">
+                              <ImageIcon className="w-3 h-3" /> {order.attachments.length}
+                          </div>
+                      </div>
+                  )}
+
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2 flex-wrap">
+                      <span className="text-lg font-bold text-gray-900">#{order.osNumber}</span>
+                      <Badge className={STATUS_COLORS[order.status]}>{order.status}</Badge>
+                      <Badge className={`flex items-center gap-1 ${PRIORITY_COLORS[order.priority]}`}>
+                          {order.priority === OSPriority.URGENT && order.status !== OSStatus.FINISHED && <AlertCircle className="w-3 h-3" />}
+                          {order.priority}
+                      </Badge>
+                      <Badge className="bg-gray-100 text-gray-600 border border-gray-200">{order.type}</Badge>
+                      {order.waitingClientValidation && <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 animate-pulse">Aguardando Cliente</Badge>}
+                    </div>
+                    <h3 className="text-base font-semibold text-gray-800">{order.client.name}</h3>
+                    <div className="flex items-center text-sm text-gray-500 mt-1"><MapPin className="w-4 h-4 mr-1 text-gray-400" /> {order.client.address}</div>
+                    <p className="mt-3 text-sm text-gray-600 line-clamp-2">{order.description}</p>
+                    {order.status === OSStatus.FINISHED && order.finalization && (
+                        <div className="mt-3 text-xs text-emerald-600 font-medium flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Finalizado em {new Date(order.finalization.finishedAt).toLocaleString()}</div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col lg:items-end justify-between gap-4 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6 border-gray-100 min-w-[200px]">
+                    <div className="space-y-1">
+                      <p className="text-xs text-gray-500">Técnico Responsável</p>
+                      <div className="flex items-center gap-2">
+                        {order.technicianId ? (
+                            <>
+                            <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-700">{technicians.find(t => t.id === order.technicianId)?.name.charAt(0) || '?'}</div>
+                            <span className="text-sm font-medium text-gray-700">{technicians.find(t => t.id === order.technicianId)?.name || 'Desconhecido'}</span>
+                            </>
+                        ) : ( <span className="text-sm text-gray-400 italic">Não atribuído</span> )}
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                        <p className="text-xs text-gray-500">Valor Total</p>
+                        <p className="text-lg font-bold text-emerald-600">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(order.value)}</p>
+                    </div>
+
+                    <div className="flex gap-2 w-full lg:w-auto flex-wrap">
+                       {!isClient && order.status !== OSStatus.FINISHED && (
+                           <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white w-full" onClick={() => handleOpenFinalize(order)}>
+                               <CheckCircle className="w-4 h-4 mr-2" /> Finalizar
+                           </Button>
+                       )}
+                       <a
+                          href={routeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                              if (routeUrl === '#') {
+                                  e.preventDefault();
+                                  alert('Coordenadas de GPS para este cliente não foram encontradas. Verifique o cadastro do cliente na página "Clientes" e atualize o GPS.');
+                              }
+                          }}
+                          className="inline-flex items-center justify-center font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg px-3 py-1.5 text-xs flex-1 lg:flex-none text-emerald-600 bg-transparent hover:bg-emerald-50 hover:text-emerald-700"
+                        >
+                          <Navigation className="w-4 h-4" />
+                        </a>
+                      <Button variant="secondary" size="sm" className="flex-1 lg:flex-none" onClick={() => handleOpenModal(order)}>
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                      {!isClient && !isTechnician && (
+                          <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50 hover:text-red-600" onClick={() => handleDelete(order.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </Card>
-        ))}
+              </Card>
+            )
+        })}
       </div>
 
       {isModalOpen && (
