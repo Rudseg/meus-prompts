@@ -759,13 +759,18 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addTransaction = async (transaction: Partial<FinancialTransaction>) => {
     if (!authUser) return;
     const dataToInsert = {
-      ...transaction,
       user_id: authUser.id,
+      description: transaction.description,
+      amount: transaction.amount,
+      type: transaction.type,
+      category: transaction.category,
+      status: transaction.status,
       due_date: transaction.dueDate,
       payment_date: transaction.paymentDate,
       entity_type: transaction.entityType,
       entity_id: transaction.entityId,
       payment_method: transaction.paymentMethod,
+      origin_os_id: transaction.originOsId,
     };
     const { error } = await supabase.from('financial_transactions').insert([dataToInsert]);
     if (error) {
@@ -776,14 +781,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   const updateTransaction = async (transaction: FinancialTransaction) => {
-    const { id, ...rest } = transaction;
+    const { id } = transaction;
     const dataToUpdate = {
-      ...rest,
+      description: transaction.description,
+      amount: transaction.amount,
+      type: transaction.type,
+      category: transaction.category,
+      status: transaction.status,
       due_date: transaction.dueDate,
       payment_date: transaction.paymentDate,
       entity_type: transaction.entityType,
       entity_id: transaction.entityId,
       payment_method: transaction.paymentMethod,
+      origin_os_id: transaction.originOsId,
     };
     const { error } = await supabase.from('financial_transactions').update(dataToUpdate).eq('id', id);
     if (error) {
