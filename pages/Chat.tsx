@@ -89,7 +89,7 @@ const Chat: React.FC = () => {
     fetchMessages();
 
     const subscription = supabase
-      .channel(`chat_messages_${[currentUser.id, activeChatId].sort().join('_')}`)
+      .channel('public:chat_messages')
       .on(
         'postgres_changes',
         {
