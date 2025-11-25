@@ -88,8 +88,9 @@ const Chat: React.FC = () => {
 
     fetchMessages();
 
+    const channelName = [currentUser.id, activeChatId].sort().join('-');
     const subscription = supabase
-      .channel(`chat:${currentUser.id}:${activeChatId}`)
+      .channel(`chat:${channelName}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
         const newMessage = payload.new as ChatMessage;
         if ((newMessage.sender_id === activeChatId && newMessage.receiver_id === currentUser.id) || 
