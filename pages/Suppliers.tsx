@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Card, Button, Input } from '../components/Common';
 import { Supplier } from '../types';
-import { Plus, Search, Edit2, Trash2, Phone, Mail, Building, MapPin } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Phone, Mail, Building, MapPin, Loader2 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 
 const Suppliers: React.FC = () => {
-  const { suppliers, addSupplier, updateSupplier, deleteSupplier } = useData();
+  const { suppliers, addSupplier, updateSupplier, deleteSupplier, loadingSuppliers } = useData();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Supplier>>({});
@@ -30,19 +30,20 @@ const Suppliers: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.id) {
-      updateSupplier(formData as Supplier);
+      await updateSupplier(formData as Supplier);
     } else {
-      addSupplier({ ...formData, id: Math.random().toString(36).substr(2, 9) } as Supplier);
+      const { id, ...newSupplier } = formData;
+      await addSupplier(newSupplier);
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Tem certeza que deseja remover este fornecedor?')) {
-      deleteSupplier(id);
+      await deleteSupplier(id);
     }
   };
 
@@ -50,6 +51,15 @@ const Suppliers: React.FC = () => {
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (s.tradeName && s.tradeName.toLowerCase().includes(searchTerm.toLowerCase()))
   );
+
+  if (loadingSuppliers) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+        <p className="ml-4 text-gray-500">Carregando fornecedores...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

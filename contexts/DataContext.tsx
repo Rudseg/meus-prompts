@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Client, ServiceOrder, User, AppSettings, UserRole, Product, StockItem, Vehicle, DailyChecklist, FinancialTransaction, Supplier, Budget, OSStatus, ServiceType, OSPriority, WebsiteData, BlogPost } from '../types';
-import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK, MOCK_TRANSACTIONS, MOCK_SUPPLIERS } from '../constants';
+import { MOCK_ORDERS, TECHNICIANS, CURRENT_USER, VEHICLES_MOCK, MOCK_TRANSACTIONS } from '../constants';
 import { useAuth } from './AuthContext';
 import { supabase } from '../src/integrations/supabase/client';
 
@@ -23,6 +23,7 @@ interface DataContextType {
   loadingClients: boolean;
   loadingOrders: boolean;
   loadingBudgets: boolean;
+  loadingSuppliers: boolean;
   
   addOrder: (order: Partial<ServiceOrder>) => Promise<ServiceOrder | null>;
   updateOrder: (order: ServiceOrder) => Promise<void>;
@@ -60,9 +61,9 @@ interface DataContextType {
   deleteTransaction: (id: string) => void;
   
   // Funções de Fornecedores
-  addSupplier: (supplier: Supplier) => void;
-  updateSupplier: (supplier: Supplier) => void;
-  deleteSupplier: (id: string) => void;
+  addSupplier: (supplier: Partial<Supplier>) => Promise<void>;
+  updateSupplier: (supplier: Supplier) => Promise<void>;
+  deleteSupplier: (id: string) => Promise<void>;
 
   // Funções de Orçamentos
   addBudget: (budget: Partial<Budget>) => Promise<void>;
@@ -196,7 +197,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [checklists, setChecklists] = useState<DailyChecklist[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
-  const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [websiteData, setWebsiteData] = useState<WebsiteData>(DEFAULT_WEBSITE_DATA);
   const [posts, setPosts] = useState<BlogPost[]>(MOCK_POSTS);
@@ -214,6 +215,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loadingClients, setLoadingClients] = useState(true);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingBudgets, setLoadingBudgets] = useState(true);
+  const [loadingSuppliers, setLoadingSuppliers] = useState(true);
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
@@ -326,12 +328,28 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingBudgets(false);
   };
 
+  const fetchSuppliers = async () => {
+    setLoadingSuppliers(true);
+    const { data, error } = await supabase.from('suppliers').select('*').order('created_at', { ascending: false });
+    if (error) {
+      console.error('Error fetching suppliers:', error);
+    } else {
+      const formattedData = data.map(s => ({
+        ...s,
+        tradeName: s.trade_name,
+      })) as Supplier[];
+      setSuppliers(formattedData);
+    }
+    setLoadingSuppliers(false);
+  };
+
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
       setLoadingProducts(true);
       setLoadingClients(true);
-      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets()]).then(() => {
+      setLoadingSuppliers(true);
+      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets(), fetchSuppliers()]).then(() => {
         setLoadingVehicles(false);
       });
     }
@@ -721,9 +739,38 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateTransaction = (transaction: FinancialTransaction) => setTransactions(prev => prev.map(t => t.id === transaction.id ? transaction : t));
   const deleteTransaction = (id: string) => setTransactions(prev => prev.filter(t => t.id !== id));
   
-  const addSupplier = (supplier: Supplier) => setSuppliers(prev => [supplier, ...prev]);
-  const updateSupplier = (supplier: Supplier) => setSuppliers(prev => prev.map(s => s.id === supplier.id ? supplier : s));
-  const deleteSupplier = (id: string) => setSuppliers(prev => prev.filter(s => s.id !== id));
+  const addSupplier = async (supplier: Partial<Supplier>) => {
+    if (!authUser) return;
+    const { tradeName, ...rest } = supplier;
+    const dataToInsert = { ...rest, trade_name: tradeName, user_id: authUser.id };
+    const { error } = await supabase.from('suppliers').insert([dataToInsert]);
+    if (error) {
+      console.error('Error adding supplier:', error);
+      alert(`Erro ao adicionar fornecedor: ${error.message}`);
+    } else {
+      await fetchSuppliers();
+    }
+  };
+  const updateSupplier = async (supplier: Supplier) => {
+    const { id, tradeName, ...rest } = supplier;
+    const dataToUpdate = { ...rest, trade_name: tradeName };
+    const { error } = await supabase.from('suppliers').update(dataToUpdate).eq('id', id);
+    if (error) {
+      console.error('Error updating supplier:', error);
+      alert(`Erro ao atualizar fornecedor: ${error.message}`);
+    } else {
+      await fetchSuppliers();
+    }
+  };
+  const deleteSupplier = async (id: string) => {
+    const { error } = await supabase.from('suppliers').delete().eq('id', id);
+    if (error) {
+      console.error('Error deleting supplier:', error);
+      alert(`Erro ao deletar fornecedor: ${error.message}`);
+    } else {
+      await fetchSuppliers();
+    }
+  };
 
   const addBudget = async (budget: Partial<Budget>) => {
     if (!authUser) return;
@@ -854,7 +901,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DataContext.Provider value={{
-      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders, loadingBudgets,
+      orders, clients, technicians, products, settings, currentUser: authUser, vehicles, checklists, transactions, suppliers, budgets, websiteData, posts, loadingVehicles, loadingProducts, loadingClients, loadingOrders, loadingBudgets, loadingSuppliers,
       addOrder, updateOrder, deleteOrder, reorderOrders,
       addClient, updateClient, deleteClient,
       addTechnician, updateTechnician, deleteTechnician,

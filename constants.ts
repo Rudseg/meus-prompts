@@ -115,34 +115,6 @@ export const TECHNICIANS: User[] = [
   }
 ];
 
-export const MOCK_SUPPLIERS: Supplier[] = [
-    {
-        id: 's1',
-        name: 'Distribuidora SegTotal',
-        tradeName: 'SegTotal',
-        cnpj: '12.345.678/0001-90',
-        email: 'vendas@segtotal.com.br',
-        phone: '(11) 4002-8922',
-        category: 'Equipamentos',
-        address: 'Rua Santa Ifigênia, 300 - SP'
-    },
-    {
-        id: 's2',
-        name: 'Enel Distribuição SP',
-        tradeName: 'Enel',
-        cnpj: '00.000.000/0001-00',
-        category: 'Utilidades',
-        phone: '0800 7272 120'
-    },
-    {
-        id: 's3',
-        name: 'Auto Posto Esquina',
-        tradeName: 'Posto Shell',
-        category: 'Combustível',
-        phone: '(11) 5555-1234'
-    }
-];
-
 export const VEHICLES_MOCK: Vehicle[] = [
     {
         id: 'v1',
