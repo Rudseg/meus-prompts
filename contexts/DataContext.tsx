@@ -388,13 +388,29 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingPosts(false);
   };
 
+  // Fetch public data on initial load
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  // Fetch private data when user logs in
   useEffect(() => {
     if (authUser) {
       setLoadingVehicles(true);
       setLoadingProducts(true);
       setLoadingClients(true);
       setLoadingSuppliers(true);
-      Promise.all([fetchOrders(), fetchVehicles(), fetchChecklists(), fetchUsers(), fetchProducts(), fetchClients(), fetchBudgets(), fetchSuppliers(), fetchTransactions(), fetchPosts()]).then(() => {
+      Promise.all([
+        fetchOrders(), 
+        fetchVehicles(), 
+        fetchChecklists(), 
+        fetchUsers(), 
+        fetchProducts(), 
+        fetchClients(), 
+        fetchBudgets(), 
+        fetchSuppliers(), 
+        fetchTransactions()
+      ]).then(() => {
         setLoadingVehicles(false);
       });
     }
