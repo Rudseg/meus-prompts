@@ -5,6 +5,7 @@ import { ServiceOrder, ServiceType, OSStatus, OSPriority, StockItem, LaborItem, 
 import { Plus, Edit2, Trash2, MapPin, Sparkles, X, Camera, Image as ImageIcon, ArrowUp, ArrowDown, AlertTriangle, ArrowUpDown, AlertCircle, Package, Wrench, Minus, Truck, Navigation, CheckCircle, Filter, Calendar, Hammer, Loader2 } from 'lucide-react';
 import { analyzeServiceOrder } from '../services/geminiService';
 import { useData } from '../contexts/DataContext';
+import { RouteModal } from '../components/RouteModal';
 
 const FINAL_CHECKLIST_TEMPLATE = [
     'Serviço executado conforme solicitado',
@@ -58,6 +59,8 @@ const ServiceOrders: React.FC = () => {
 
   const [loadingCep, setLoadingCep] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>('');
+  
+  const [routeModalUrl, setRouteModalUrl] = useState<string | null>(null);
   
   const isTechnician = currentUser.role === UserRole.TECHNICIAN;
   const isAdmin = currentUser.role === UserRole.ADMIN;
@@ -257,7 +260,7 @@ const ServiceOrders: React.FC = () => {
     const clientForRoute = clients.find(c => c.id === order.client.id);
     if (clientForRoute && clientForRoute.lat && clientForRoute.lng && clientForRoute.lat !== 0 && clientForRoute.lng !== 0) {
         const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${clientForRoute.lat},${clientForRoute.lng}&travelmode=driving`;
-        window.prompt("Para ver a rota, copie este link e cole no seu navegador:", routeUrl);
+        setRouteModalUrl(routeUrl);
     } else {
         alert('Coordenadas de GPS para este cliente não foram encontradas. Verifique o cadastro do cliente na página "Clientes" e atualize o GPS.');
     }
@@ -575,6 +578,8 @@ const ServiceOrders: React.FC = () => {
           </Card>
         ))}
       </div>
+
+      <RouteModal url={routeModalUrl} onClose={() => setRouteModalUrl(null)} />
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
