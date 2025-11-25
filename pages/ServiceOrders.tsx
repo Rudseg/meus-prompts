@@ -51,6 +51,7 @@ const ServiceOrders: React.FC = () => {
 
   // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const finalPhotoInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const isDrawing = useRef(false);
@@ -361,6 +362,17 @@ const ServiceOrders: React.FC = () => {
         const reader = new FileReader();
         reader.onloadend = () => {
             setFormData(prev => ({ ...prev, attachments: [reader.result as string, ...(prev.attachments || [])] }));
+        };
+        reader.readAsDataURL(file);
+    }
+  };
+
+  const handleFinalPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setFinalPhotos(prev => [...prev, reader.result as string]);
         };
         reader.readAsDataURL(file);
     }
@@ -758,6 +770,72 @@ const ServiceOrders: React.FC = () => {
                 <Button type="submit">Salvar</Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {isFinalizeModalOpen && selectedOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto flex flex-col">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
+              <h2 className="text-xl font-bold text-gray-900">Finalizar OS #{selectedOrder.osNumber}</h2>
+              <button onClick={() => setIsFinalizeModalOpen(false)}><X className="w-6 h-6 text-gray-400" /></button>
+            </div>
+            <div className="p-6 space-y-6">
+              <textarea className="w-full rounded-lg border border-gray-300 p-3 text-sm" rows={3} placeholder="Descrição final do serviço executado..." value={finalDescription} onChange={e => setFinalDescription(e.target.value)} />
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Fotos do Serviço Concluído</label>
+                <div className="flex flex-wrap gap-3">
+                  {finalPhotos.map((photo, index) => (
+                    <div key={index} className="relative w-24 h-24 rounded-lg overflow-hidden border"><img src={photo} className="w-full h-full object-cover" /><button onClick={() => setFinalPhotos(p => p.filter((_, i) => i !== index))} className="absolute top-1 right-1 bg-red-500 text-white p-0.5 rounded-full"><X className="w-3 h-3" /></button></div>
+                  ))}
+                  <button type="button" onClick={() => finalPhotoInputRef.current?.click()} className="w-24 h-24 border-2 border-dashed rounded-lg flex flex-col items-center justify-center text-gray-400 hover:border-emerald-500 hover:text-emerald-600"><Camera className="w-6 h-6" /><span className="text-xs mt-1">Adicionar</span></button>
+                  <input type="file" ref={finalPhotoInputRef} className="hidden" accept="image/*" onChange={handleFinalPhotoUpload} />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Checklist de Finalização</label>
+                <div className="space-y-2">
+                  {FINAL_CHECKLIST_TEMPLATE.map((item, index) => (
+                    <label key={index} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
+                      <input type="checkbox" className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" checked={checklistState[index]} onChange={() => setChecklistState(s => s.map((c, i) => i === index ? !c : c))} />
+                      <span className="text-sm text-gray-800">{item}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Assinatura do Cliente</label>
+                  <div className="border-2 border-dashed rounded-xl bg-gray-50 relative h-40 touch-none">
+                    <canvas ref={canvasRef} className="w-full h-full cursor-crosshair" onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} />
+                    {!signatureData && <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-gray-400">Assine aqui</div>}
+                    <button type="button" onClick={() => { const canvas = canvasRef.current; if(canvas) { const ctx = canvas.getContext('2d'); ctx?.clearRect(0,0, canvas.width, canvas.height); setSignatureData(''); } }} className="absolute top-2 right-2 text-xs bg-white border px-2 py-1 rounded">Limpar</button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Foto do Cliente (Opcional)</label>
+                  {isCameraOpen ? (
+                    <div className="space-y-2">
+                      <video ref={videoRef} autoPlay className="w-full rounded-lg" />
+                      <Button type="button" onClick={takePhoto} className="w-full">Capturar Foto</Button>
+                    </div>
+                  ) : clientPhotoData ? (
+                    <div className="relative w-full h-40 rounded-lg overflow-hidden"><img src={clientPhotoData} className="w-full h-full object-cover" /><button type="button" onClick={() => setClientPhotoData('')} className="absolute top-2 right-2 text-xs bg-white border px-2 py-1 rounded">Remover</button></div>
+                  ) : (
+                    <button type="button" onClick={startCamera} className="w-full h-40 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-gray-400 hover:border-emerald-500"><Camera className="w-8 h-8" /><span className="mt-2 text-sm">Abrir Câmera</span></button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => handleFinalizeSubmit(true)}>Enviar para Cliente Validar</Button>
+                <Button type="button" onClick={() => handleFinalizeSubmit(false)}>Finalizar OS Agora</Button>
+              </div>
+            </div>
           </div>
         </div>
       )}
