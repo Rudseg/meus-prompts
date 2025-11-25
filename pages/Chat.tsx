@@ -13,6 +13,7 @@ const Chat: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // Estados para Chamada de Vídeo/Áudio (Simulação Visual)
   const [isInCall, setIsInCall] = useState(false);
@@ -22,6 +23,14 @@ const Chat: React.FC = () => {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
   // --- LÓGICA DE PERMISSÕES DE CONTATO ---
   const { availableTechnicians, availableClients } = useMemo(() => {
@@ -94,28 +103,33 @@ const Chat: React.FC = () => {
 
     // 2. Set up the real-time subscription
     const channel = supabase
-      .channel(`chat_room:${[currentUser.id, activeChatId].sort().join('_')}`)
+      .channel(`public:chat_messages`)
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
           table: 'chat_messages',
-          filter: `or(and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatId}),and(sender_id.eq.${activeChatId},receiver_id.eq.${currentUser.id}))`,
         },
         (payload) => {
           const newMessage = payload.new as ChatMessage;
-          setMessages((currentMessages) => {
-            if (currentMessages.some((msg) => msg.id === newMessage.id)) {
-              return currentMessages;
-            }
-            return [...currentMessages, newMessage];
-          });
+          // Client-side filter to ensure the message belongs to the active chat
+          if (
+            (newMessage.sender_id === currentUser.id && newMessage.receiver_id === activeChatId) ||
+            (newMessage.sender_id === activeChatId && newMessage.receiver_id === currentUser.id)
+          ) {
+            setMessages((currentMessages) => {
+              if (currentMessages.some((msg) => msg.id === newMessage.id)) {
+                return currentMessages;
+              }
+              return [...currentMessages, newMessage];
+            });
+          }
         }
       )
       .subscribe();
 
-    // 3. Clean up the subscription when the component unmounts or the chat partner changes
+    // 3. Clean up the subscription
     return () => {
       supabase.removeChannel(channel);
     };
@@ -325,6 +339,7 @@ const Chat: React.FC = () => {
                 </div>
                 );
             })}
+            <div ref={messagesEndRef} />
             </div>
 
             <div className="p-4 bg-white border-t border-gray-200">
