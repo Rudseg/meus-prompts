@@ -253,12 +253,13 @@ const ServiceOrders: React.FC = () => {
     } catch (error) { console.error("Erro CEP", error); } finally { setLoadingCep(false); }
   };
 
-  const handleRoute = (destLat: number | undefined | null, destLng: number | undefined | null) => {
-    if (!destLat || !destLng || destLat === 0 || destLng === 0) {
+  const handleRoute = (clientId: string) => {
+    const client = clients.find(c => c.id === clientId);
+    if (!client || !client.lat || !client.lng || client.lat === 0 || client.lng === 0) {
         alert('Coordenadas de GPS para este cliente não foram encontradas. Verifique o cadastro do cliente na página "Clientes" e atualize o GPS.');
         return;
     }
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${destLat},${destLng}&travelmode=driving`, '_blank');
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${client.lat},${client.lng}&travelmode=driving`, '_blank');
   };
 
   const calculateTotalValue = (currentUsedParts: StockItem[], currentLaborItems: LaborItem[]): number => {
@@ -556,7 +557,7 @@ const ServiceOrders: React.FC = () => {
                            <CheckCircle className="w-4 h-4 mr-2" /> Finalizar
                        </Button>
                    )}
-                   <Button variant="ghost" size="sm" className="flex-1 lg:flex-none text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" onClick={() => handleRoute(order.client.lat, order.client.lng)}>
+                   <Button variant="ghost" size="sm" className="flex-1 lg:flex-none text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" onClick={() => handleRoute(order.client.id)}>
                         <Navigation className="w-4 h-4" />
                     </Button>
                   <Button variant="secondary" size="sm" className="flex-1 lg:flex-none" onClick={() => handleOpenModal(order)}>
