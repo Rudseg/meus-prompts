@@ -75,6 +75,7 @@ const Chat: React.FC = () => {
   useEffect(() => {
     if (!activeChatId || !currentUser) return;
 
+    // 1. Fetch initial messages
     const fetchMessages = async () => {
       const { data, error } = await supabase
         .from('chat_messages')
@@ -82,16 +83,19 @@ const Chat: React.FC = () => {
         .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatId}),and(sender_id.eq.${activeChatId},receiver_id.eq.${currentUser.id})`)
         .order('created_at', { ascending: true });
 
-      if (error) console.error('Error fetching messages:', error);
-      else setMessages(data as ChatMessage[]);
+      if (error) {
+        console.error('Error fetching messages:', error);
+      } else {
+        setMessages(data as ChatMessage[]);
+      }
     };
 
     fetchMessages();
 
-    const channelName = `chat_${[currentUser.id, activeChatId].sort().join('_')}`;
-    const channel = supabase.channel(channelName);
-
-    const subscription = channel.on(
+    // 2. Set up the real-time subscription
+    const channel = supabase
+      .channel(`chat_room:${[currentUser.id, activeChatId].sort().join('_')}`)
+      .on(
         'postgres_changes',
         {
           event: 'INSERT',
@@ -100,16 +104,18 @@ const Chat: React.FC = () => {
           filter: `or(and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatId}),and(sender_id.eq.${activeChatId},receiver_id.eq.${currentUser.id}))`,
         },
         (payload) => {
-          setMessages((prevMessages) => {
-            if (prevMessages.find(msg => msg.id === (payload.new as ChatMessage).id)) {
-              return prevMessages;
+          const newMessage = payload.new as ChatMessage;
+          setMessages((currentMessages) => {
+            if (currentMessages.some((msg) => msg.id === newMessage.id)) {
+              return currentMessages;
             }
-            return [...prevMessages, payload.new as ChatMessage];
+            return [...currentMessages, newMessage];
           });
         }
       )
       .subscribe();
 
+    // 3. Clean up the subscription when the component unmounts or the chat partner changes
     return () => {
       supabase.removeChannel(channel);
     };
