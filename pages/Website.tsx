@@ -791,26 +791,8 @@ export const Services: React.FC = () => {
 };
 
 export const Plans: React.FC = () => {
-    const plans = [
-        {
-            name: "Residencial Básico",
-            price: "99,90",
-            features: ["Monitoramento de Alarme 24h", "Aplicativo Mobile", "Relatório Mensal", "Suporte Telefônico"],
-            recommended: false
-        },
-        {
-            name: "Residencial Premium",
-            price: "149,90",
-            features: ["Tudo do Básico", "Acesso às Câmeras", "Ronda Virtual", "Manutenção Inclusa", "Botão de Pânico"],
-            recommended: true
-        },
-        {
-            name: "Comercial Avançado",
-            price: "299,90",
-            features: ["Monitoramento Avançado", "Controle de Acesso", "Gravação em Nuvem", "Relatórios Gerenciais", "Gestor de Conta Dedicado"],
-            recommended: false
-        }
-    ];
+    const { websiteData } = useData();
+    const plans = websiteData.plans || [];
 
     return (
         <div className="animate-fade-in bg-slate-50 min-h-screen">

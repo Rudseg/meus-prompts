@@ -1,15 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Card, Button, Input } from '../components/Common';
 import { useData } from '../contexts/DataContext';
-import { Save, Image as ImageIcon, Camera, Globe, Monitor, Type, LayoutTemplate, Users, Trash2, Plus, ArrowRight, Loader2 } from 'lucide-react';
-import { WebsiteData, Partner, HeroSlide } from '../types';
+import { Save, Image as ImageIcon, Camera, Globe, Monitor, Type, LayoutTemplate, Users, Trash2, Plus, ArrowRight, Loader2, CreditCard, Star } from 'lucide-react';
+import { WebsiteData, Partner, HeroSlide, Plan } from '../types';
 import { supabase } from '../src/integrations/supabase/client';
 import toast from 'react-hot-toast';
 
 const WebsiteEditor: React.FC = () => {
   const { websiteData, updateWebsiteData } = useData();
   const [formData, setFormData] = useState<WebsiteData>(JSON.parse(JSON.stringify(websiteData)));
-  const [activeTab, setActiveTab] = useState<'hero' | 'partners' | 'about' | 'services' | 'contact'>('hero');
+  const [activeTab, setActiveTab] = useState<'hero' | 'partners' | 'about' | 'services' | 'contact' | 'plans'>('hero');
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   
@@ -122,6 +122,44 @@ const WebsiteEditor: React.FC = () => {
       setFormData(prev => ({ ...prev, partners: newPartners }));
   };
 
+  // --- PLAN FUNCTIONS ---
+  const handleAddPlan = () => {
+    const newPlan: Plan = {
+      id: Math.random().toString(36).substr(2, 9),
+      name: 'Novo Plano',
+      price: '0,00',
+      features: ['Nova característica'],
+      recommended: false,
+    };
+    setFormData(prev => ({ ...prev, plans: [...(prev.plans || []), newPlan] }));
+  };
+
+  const handleRemovePlan = (index: number) => {
+    const newPlans = [...(formData.plans || [])];
+    newPlans.splice(index, 1);
+    setFormData(prev => ({ ...prev, plans: newPlans }));
+  };
+
+  const handleToggleRecommended = (index: number) => {
+    const newPlans = (formData.plans || []).map((plan, i) => ({
+      ...plan,
+      recommended: i === index,
+    }));
+    setFormData(prev => ({ ...prev, plans: newPlans }));
+  };
+
+  const handleAddFeature = (planIndex: number) => {
+    const newPlans = [...(formData.plans || [])];
+    newPlans[planIndex].features.push('');
+    setFormData(prev => ({ ...prev, plans: newPlans }));
+  };
+
+  const handleRemoveFeature = (planIndex: number, featureIndex: number) => {
+    const newPlans = [...(formData.plans || [])];
+    newPlans[planIndex].features.splice(featureIndex, 1);
+    setFormData(prev => ({ ...prev, plans: newPlans }));
+  };
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between">
@@ -161,6 +199,12 @@ const WebsiteEditor: React.FC = () => {
           className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'services' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
         >
           <LayoutTemplate className="w-4 h-4" /> Serviços
+        </button>
+        <button 
+          onClick={() => setActiveTab('plans')}
+          className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${activeTab === 'plans' ? 'border-blue-500 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          <CreditCard className="w-4 h-4" /> Planos
         </button>
         <button 
           onClick={() => setActiveTab('contact')}
@@ -428,6 +472,58 @@ const WebsiteEditor: React.FC = () => {
                     ))}
                 </div>
              </div>
+        )}
+
+        {/* TAB PLANS */}
+        {activeTab === 'plans' && (
+            <div className="space-y-6 animate-fade-in">
+                <div className="flex justify-between items-center border-b border-gray-100 pb-4">
+                    <h3 className="font-bold text-gray-800">Planos de Monitoramento</h3>
+                    <Button onClick={handleAddPlan} size="sm"><Plus className="w-4 h-4 mr-2" /> Adicionar Plano</Button>
+                </div>
+                <div className="space-y-4">
+                    {(formData.plans || []).map((plan, planIndex) => (
+                        <div key={plan.id} className="border border-gray-200 rounded-xl p-6 bg-gray-50 relative">
+                            <div className="absolute top-4 right-4">
+                                <button onClick={() => handleRemovePlan(planIndex)} className="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded"><Trash2 className="w-4 h-4" /></button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="md:col-span-1 space-y-4">
+                                    <Input label="Nome do Plano" value={plan.name} onChange={e => {
+                                        const newPlans = [...formData.plans];
+                                        newPlans[planIndex].name = e.target.value;
+                                        setFormData({...formData, plans: newPlans});
+                                    }} />
+                                    <Input label="Preço (Ex: 99,90)" value={plan.price} onChange={e => {
+                                        const newPlans = [...formData.plans];
+                                        newPlans[planIndex].price = e.target.value;
+                                        setFormData({...formData, plans: newPlans});
+                                    }} />
+                                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+                                        <input type="checkbox" checked={plan.recommended} onChange={() => handleToggleRecommended(planIndex)} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+                                        <Star className={`w-4 h-4 ${plan.recommended ? 'text-yellow-400 fill-current' : 'text-gray-400'}`} />
+                                        Marcar como recomendado
+                                    </label>
+                                </div>
+                                <div className="md:col-span-2 space-y-2">
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Características</label>
+                                    {plan.features.map((feature, featureIndex) => (
+                                        <div key={featureIndex} className="flex items-center gap-2">
+                                            <Input className="flex-1" value={feature} onChange={e => {
+                                                const newPlans = [...formData.plans];
+                                                newPlans[planIndex].features[featureIndex] = e.target.value;
+                                                setFormData({...formData, plans: newPlans});
+                                            }} />
+                                            <button type="button" onClick={() => handleRemoveFeature(planIndex, featureIndex)} className="text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+                                        </div>
+                                    ))}
+                                    <Button type="button" variant="secondary" size="sm" onClick={() => handleAddFeature(planIndex)}><Plus className="w-3 h-3 mr-1" /> Adicionar Característica</Button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
         )}
 
         {/* TAB CONTACT */}

@@ -283,6 +283,14 @@ export interface HeroSlide {
     bgImage: string;
 }
 
+export interface Plan {
+  id: string;
+  name: string;
+  price: string;
+  features: string[];
+  recommended: boolean;
+}
+
 export interface WebsiteData {
     hero: {
         slides: HeroSlide[];
@@ -308,6 +316,7 @@ export interface WebsiteData {
         email: string;
         address: string;
     };
+    plans: Plan[];
 }
 
 // --- TIPOS PARA O BLOG ---

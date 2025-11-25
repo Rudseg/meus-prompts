@@ -181,7 +181,30 @@ const DEFAULT_WEBSITE_DATA: WebsiteData = {
         address: "Av. Delfim Moreira, 1804 - Centro, CEP: 37950-000 - São Sebastião Do Paraíso - MG",
         phone: "(34) 3411-6677",
         email: "contato@rudseg.com.br"
-    }
+    },
+    plans: [
+        {
+            id: '1',
+            name: "Residencial Básico",
+            price: "99,90",
+            features: ["Monitoramento de Alarme 24h", "Aplicativo Mobile", "Relatório Mensal", "Suporte Telefônico"],
+            recommended: false
+        },
+        {
+            id: '2',
+            name: "Residencial Premium",
+            price: "149,90",
+            features: ["Tudo do Básico", "Acesso às Câmeras", "Ronda Virtual", "Manutenção Inclusa", "Botão de Pânico"],
+            recommended: true
+        },
+        {
+            id: '3',
+            name: "Comercial Avançado",
+            price: "299,90",
+            features: ["Monitoramento Avançado", "Controle de Acesso", "Gravação em Nuvem", "Relatórios Gerenciais", "Gestor de Conta Dedicado"],
+            recommended: false
+        }
+    ]
 };
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
