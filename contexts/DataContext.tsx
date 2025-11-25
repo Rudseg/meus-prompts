@@ -41,7 +41,7 @@ interface DataContextType {
   deleteTechnician: (id: string) => void;
   
   updateSettings: (settings: AppSettings) => void;
-  updateWebsiteData: (data: WebsiteData) => void;
+  updateWebsiteData: (data: WebsiteData) => Promise<void>;
   
   // Funções de Estoque
   addProduct: (product: Partial<Product>) => Promise<void>;
@@ -388,9 +388,24 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingPosts(false);
   };
 
+  const fetchWebsiteData = async () => {
+    // Assuming one row of data for the whole website, linked to the admin user
+    const { data, error } = await supabase.from('website_data').select('data').limit(1).single();
+    if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
+      console.error('Error fetching website data:', error);
+      toast.error('Erro ao carregar dados do site.');
+    } else if (data) {
+      setWebsiteData(data.data);
+    } else {
+      // No data found, use default
+      setWebsiteData(DEFAULT_WEBSITE_DATA);
+    }
+  };
+
   // Fetch public data on initial load
   useEffect(() => {
     fetchPosts();
+    fetchWebsiteData();
   }, []);
 
   // Fetch private data when user logs in
@@ -596,7 +611,41 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deleteTechnician = (id: string) => setTechnicians(prev => prev.filter(t => t.id !== id));
 
   const updateSettings = (newSettings: AppSettings) => setSettings(newSettings);
-  const updateWebsiteData = (data: WebsiteData) => setWebsiteData(data);
+  
+  const updateWebsiteData = async (newData: WebsiteData) => {
+    if (!authUser) {
+      toast.error("Você precisa estar logado para salvar.");
+      return;
+    }
+    // Find the existing record to get its ID for upsert
+    const { data: existing, error: fetchError } = await supabase
+      .from('website_data')
+      .select('id')
+      .limit(1)
+      .single();
+
+    if (fetchError && fetchError.code !== 'PGRST116') { // Ignore "no rows" error
+      toast.error("Erro ao verificar dados do site.");
+      console.error(fetchError);
+      return;
+    }
+
+    const recordId = existing ? existing.id : undefined;
+
+    const { error } = await supabase.from('website_data').upsert({
+      id: recordId, // Use existing ID or let Supabase generate one
+      user_id: authUser.id,
+      data: newData,
+    });
+
+    if (error) {
+      toast.error("Erro ao salvar os dados do site.");
+      console.error(error);
+    } else {
+      setWebsiteData(newData);
+      // No success toast here, it's handled in the component
+    }
+  };
 
   const addPost = async (post: Partial<BlogPost>) => {
     if (!authUser) return;

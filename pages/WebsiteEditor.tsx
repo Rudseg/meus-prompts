@@ -1,53 +1,78 @@
-
-
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Card, Button, Input } from '../components/Common';
 import { useData } from '../contexts/DataContext';
-import { Save, Image as ImageIcon, Camera, Globe, Monitor, Type, LayoutTemplate, Users, Trash2, Plus, ArrowRight } from 'lucide-react';
+import { Save, Image as ImageIcon, Camera, Globe, Monitor, Type, LayoutTemplate, Users, Trash2, Plus, ArrowRight, Loader2 } from 'lucide-react';
 import { WebsiteData, Partner, HeroSlide } from '../types';
+import { supabase } from '../src/integrations/supabase/client';
+import toast from 'react-hot-toast';
 
 const WebsiteEditor: React.FC = () => {
   const { websiteData, updateWebsiteData } = useData();
   const [formData, setFormData] = useState<WebsiteData>(JSON.parse(JSON.stringify(websiteData)));
   const [activeTab, setActiveTab] = useState<'hero' | 'partners' | 'about' | 'services' | 'contact'>('hero');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   
   const aboutImageRef = useRef<HTMLInputElement>(null);
+
+  // Sync local state when global data changes (after initial fetch)
+  useEffect(() => {
+    setFormData(JSON.parse(JSON.stringify(websiteData)));
+  }, [websiteData]);
 
   // State para adicionar novo parceiro
   const [newPartnerName, setNewPartnerName] = useState('');
 
-  const handleSave = () => {
-    updateWebsiteData(formData);
-    setSuccessMsg('Alterações publicadas no site com sucesso!');
-    setTimeout(() => setSuccessMsg(''), 3000);
+  const handleSave = async () => {
+    setIsSaving(true);
+    await updateWebsiteData(formData);
+    setIsSaving(false);
+    toast.success('Alterações publicadas no site com sucesso!');
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, section: 'hero' | 'about' | 'service' | 'partner', index?: number) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, section: 'hero' | 'about' | 'service' | 'partner', index?: number) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
-        
-        if (section === 'hero' && index !== undefined) {
-            const newSlides = [...formData.hero.slides];
-            newSlides[index].bgImage = result;
-            setFormData(prev => ({ ...prev, hero: { ...prev.hero, slides: newSlides } }));
-        } else if (section === 'about') {
-            setFormData(prev => ({ ...prev, about: { ...prev.about, imageUrl: result } }));
-        } else if (section === 'service' && index !== undefined) {
-            const newServices = [...formData.services.items];
-            newServices[index].imageUrl = result;
-            setFormData(prev => ({ ...prev, services: { ...prev.services, items: newServices } }));
-        } else if (section === 'partner' && index !== undefined) {
-            const newPartners = [...(formData.partners || [])];
-            newPartners[index].logoUrl = result;
-            setFormData(prev => ({ ...prev, partners: newPartners }));
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    setIsUploading(true);
+    const toastId = toast.loading('Enviando imagem...');
+
+    const filePath = `public/${Date.now()}-${file.name}`;
+    const { error: uploadError } = await supabase.storage
+      .from('website_images')
+      .upload(filePath, file);
+
+    if (uploadError) {
+      console.error('Error uploading image:', uploadError);
+      toast.error('Erro ao enviar imagem.', { id: toastId });
+      setIsUploading(false);
+      return;
     }
+
+    const { data } = supabase.storage
+      .from('website_images')
+      .getPublicUrl(filePath);
+    
+    const result = data.publicUrl;
+
+    if (section === 'hero' && index !== undefined) {
+        const newSlides = [...formData.hero.slides];
+        newSlides[index].bgImage = result;
+        setFormData(prev => ({ ...prev, hero: { ...prev.hero, slides: newSlides } }));
+    } else if (section === 'about') {
+        setFormData(prev => ({ ...prev, about: { ...prev.about, imageUrl: result } }));
+    } else if (section === 'service' && index !== undefined) {
+        const newServices = [...formData.services.items];
+        newServices[index].imageUrl = result;
+        setFormData(prev => ({ ...prev, services: { ...prev.services, items: newServices } }));
+    } else if (section === 'partner' && index !== undefined) {
+        const newPartners = [...(formData.partners || [])];
+        newPartners[index].logoUrl = result;
+        setFormData(prev => ({ ...prev, partners: newPartners }));
+    }
+    
+    toast.success('Imagem enviada!', { id: toastId });
+    setIsUploading(false);
   };
 
   // --- HERO SLIDE FUNCTIONS ---
@@ -106,16 +131,11 @@ const WebsiteEditor: React.FC = () => {
             </h1>
             <p className="text-gray-500">Altere textos, imagens e carrosséis do site.</p>
         </div>
-        <Button onClick={handleSave} className="flex items-center gap-2">
-          <Save className="w-4 h-4" /> Publicar Alterações
+        <Button onClick={handleSave} className="flex items-center gap-2" disabled={isSaving || isUploading}>
+          {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {isSaving ? 'Publicando...' : 'Publicar Alterações'}
         </Button>
       </div>
-
-      {successMsg && (
-        <div className="bg-green-100 border border-green-200 text-green-800 px-4 py-2 rounded-lg text-sm animate-fade-in flex items-center gap-2">
-           <Globe className="w-4 h-4" /> {successMsg}
-        </div>
-      )}
 
       <div className="flex gap-2 border-b border-gray-200 mb-6 overflow-x-auto">
         <button 
@@ -157,7 +177,7 @@ const WebsiteEditor: React.FC = () => {
             <div className="space-y-6 animate-fade-in">
                 <div className="flex justify-between items-center border-b border-gray-100 pb-4">
                     <h3 className="font-bold text-gray-800">Slides do Carrossel Principal</h3>
-                    <Button onClick={handleAddSlide} size="sm">
+                    <Button onClick={handleAddSlide} size="sm" disabled={isUploading}>
                         <Plus className="w-4 h-4 mr-2" /> Adicionar Slide
                     </Button>
                 </div>
@@ -171,6 +191,7 @@ const WebsiteEditor: React.FC = () => {
                                     onClick={() => handleRemoveSlide(index)}
                                     className="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded"
                                     title="Remover Slide"
+                                    disabled={isUploading}
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </button>
@@ -205,7 +226,7 @@ const WebsiteEditor: React.FC = () => {
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Imagem de Fundo</label>
                                     <div className="relative w-full h-40 bg-gray-200 rounded-lg overflow-hidden group border border-gray-300">
                                         <img src={slide.bgImage} className="w-full h-full object-cover" />
-                                        <label className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                        <label className={`absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity ${isUploading ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                                             <div className="flex flex-col items-center text-white">
                                                 <Camera className="w-8 h-8 mb-2" />
                                                 <span className="text-xs font-bold">Alterar Imagem</span>
@@ -215,6 +236,7 @@ const WebsiteEditor: React.FC = () => {
                                                 className="hidden" 
                                                 accept="image/*"
                                                 onChange={(e) => handleImageUpload(e, 'hero', index)}
+                                                disabled={isUploading}
                                             />
                                         </label>
                                     </div>
@@ -243,7 +265,7 @@ const WebsiteEditor: React.FC = () => {
                             onChange={e => setNewPartnerName(e.target.value)}
                         />
                     </div>
-                    <Button onClick={handleAddPartner} disabled={!newPartnerName}>
+                    <Button onClick={handleAddPartner} disabled={!newPartnerName || isUploading}>
                         <Plus className="w-4 h-4 mr-2" /> Adicionar
                     </Button>
                 </div>
@@ -254,6 +276,7 @@ const WebsiteEditor: React.FC = () => {
                             <button 
                                 onClick={() => handleRemovePartner(index)}
                                 className="absolute top-2 right-2 p-1 bg-white rounded-full text-red-500 hover:bg-red-50 hover:shadow-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                                disabled={isUploading}
                             >
                                 <Trash2 className="w-4 h-4" />
                             </button>
@@ -269,8 +292,8 @@ const WebsiteEditor: React.FC = () => {
                                 />
                             </div>
 
-                            <div className="relative w-full h-24 bg-white rounded border border-dashed border-gray-300 flex items-center justify-center overflow-hidden cursor-pointer hover:border-blue-500">
-                                <label className="cursor-pointer w-full h-full flex items-center justify-center">
+                            <div className={`relative w-full h-24 bg-white rounded border border-dashed border-gray-300 flex items-center justify-center overflow-hidden ${isUploading ? 'cursor-not-allowed' : 'cursor-pointer hover:border-blue-500'}`}>
+                                <label className={`${isUploading ? 'cursor-not-allowed' : 'cursor-pointer'} w-full h-full flex items-center justify-center`}>
                                     {partner.logoUrl ? (
                                         <img src={partner.logoUrl} className="max-w-full max-h-full p-2 object-contain" />
                                     ) : (
@@ -281,6 +304,7 @@ const WebsiteEditor: React.FC = () => {
                                         className="hidden" 
                                         accept="image/*"
                                         onChange={(e) => handleImageUpload(e, 'partner', index)}
+                                        disabled={isUploading}
                                     />
                                 </label>
                             </div>
@@ -317,8 +341,8 @@ const WebsiteEditor: React.FC = () => {
                     <div>
                          <label className="block text-sm font-medium text-gray-700 mb-2">Imagem Institucional</label>
                          <div 
-                            className="relative w-full h-64 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer group overflow-hidden hover:border-blue-500 transition-colors"
-                            onClick={() => aboutImageRef.current?.click()}
+                            className={`relative w-full h-64 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center group overflow-hidden transition-colors ${isUploading ? 'cursor-not-allowed' : 'cursor-pointer hover:border-blue-500'}`}
+                            onClick={() => !isUploading && aboutImageRef.current?.click()}
                          >
                             {formData.about.imageUrl ? (
                                 <img src={formData.about.imageUrl} className="w-full h-full object-cover" />
@@ -337,6 +361,7 @@ const WebsiteEditor: React.FC = () => {
                                 className="hidden" 
                                 accept="image/*" 
                                 onChange={(e) => handleImageUpload(e, 'about')}
+                                disabled={isUploading}
                             />
                          </div>
                     </div>
@@ -367,13 +392,14 @@ const WebsiteEditor: React.FC = () => {
                         <div key={item.id} className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-3">
                             <div className="relative w-full h-32 bg-gray-200 rounded-lg overflow-hidden group mb-2">
                                 <img src={item.imageUrl} className="w-full h-full object-cover" />
-                                <label className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                <label className={`absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity ${isUploading ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                                     <Camera className="w-8 h-8 text-white" />
                                     <input 
                                         type="file" 
                                         className="hidden" 
                                         accept="image/*"
                                         onChange={(e) => handleImageUpload(e, 'service', index)}
+                                        disabled={isUploading}
                                     />
                                 </label>
                             </div>
