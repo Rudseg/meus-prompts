@@ -176,16 +176,14 @@ export interface Budget {
 }
 
 export interface ChatMessage {
-  id: string | number;
-  senderId: string;
-  text: string;
-  timestamp: string;
-  isSystem?: boolean;
-  // Campos para anexo
-  type: 'text' | 'image' | 'file';
-  attachmentUrl?: string;
-  fileName?: string;
-  savedToDrive?: boolean;
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  content: string;
+  message_type: 'text' | 'image' | 'file';
+  attachment_url?: string;
+  created_at: string;
+  is_read: boolean;
 }
 
 export interface AppSettings {
