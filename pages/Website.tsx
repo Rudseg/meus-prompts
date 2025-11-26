@@ -805,9 +805,9 @@ export const Plans: React.FC = () => {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 -mt-20">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                     {plans.map((plan, idx) => (
-                        <div key={idx} className={`bg-white rounded-2xl shadow-xl overflow-visible relative flex flex-col ${plan.recommended ? 'border-2 border-blue-500 transform scale-105 z-10 -mt-4' : 'border border-gray-100'}`}>
+                        <div key={idx} className={`bg-white rounded-2xl shadow-xl overflow-visible relative flex flex-col ${plan.recommended ? 'border-2 border-blue-500 transform scale-105 z-10' : 'border border-gray-100'}`}>
                             {plan.recommended && (
-                                <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-center py-1 px-6 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
+                                <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-center py-1 px-6 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
                                     Mais Popular
                                 </div>
                             )}
