@@ -802,40 +802,60 @@ export const Plans: React.FC = () => {
                     Escolha a proteção ideal para sua necessidade com o melhor custo-benefício.
                 </p>
             </div>
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 -mt-20">
+            {/* Removida a margem negativa para evitar sobreposição com o header */}
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20"> 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    {plans.map((plan, idx) => (
-                        <div key={idx} className={`bg-white rounded-2xl shadow-xl overflow-visible relative flex flex-col ${plan.recommended ? 'border-2 border-blue-500 transform scale-105 z-10' : 'border border-gray-100'}`}>
-                            {plan.recommended && (
-                                <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-center py-1 px-6 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
-                                    Mais Popular
+                    {plans.map((plan, idx) => {
+                        const isRecommended = plan.recommended;
+                        return (
+                            <div 
+                                key={idx} 
+                                className={`
+                                    bg-white rounded-2xl shadow-xl relative flex flex-col transition-all duration-300 hover:shadow-2xl
+                                    ${isRecommended 
+                                        ? 'border-4 border-blue-600 ring-4 ring-blue-100/50' // Efeito de destaque moderno
+                                        : 'border border-gray-200'
+                                    }
+                                `}
+                            >
+                                {isRecommended && (
+                                    <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-center py-1 px-6 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg z-20">
+                                        ⭐ MAIS POPULAR
+                                    </div>
+                                )}
+                                
+                                {/* Ajustado o padding superior para dar espaço ao banner */}
+                                <div className={`p-8 text-center border-b border-gray-100 ${isRecommended ? 'pt-16' : 'pt-8'}`}>
+                                    <h3 className="text-2xl font-extrabold text-slate-900 mb-2">{plan.name}</h3>
+                                    <div className="flex items-center justify-center gap-1 mt-4">
+                                        <span className="text-lg text-slate-500 mt-2">R$</span>
+                                        <span className="text-6xl font-black text-slate-900">{plan.price}</span>
+                                        <span className="text-lg text-slate-500 self-end mb-2">/mês</span>
+                                    </div>
                                 </div>
-                            )}
-                            <div className="p-8 text-center border-b border-gray-100 pt-12">
-                                <h3 className="text-xl font-bold text-slate-900 mb-2">{plan.name}</h3>
-                                <div className="flex items-center justify-center gap-1">
-                                    <span className="text-sm text-slate-500 mt-2">R$</span>
-                                    <span className="text-5xl font-black text-slate-900">{plan.price}</span>
-                                    <span className="text-slate-500 self-end mb-2">/mês</span>
+                                
+                                <div className="p-8 flex-1 space-y-4">
+                                    <p className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 border-b pb-2">O que está incluso:</p>
+                                    <ul className="space-y-4">
+                                        {plan.features.map((feat, i) => (
+                                            <li key={i} className="flex items-start gap-3 text-slate-600">
+                                                <CheckCircle className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
+                                                <span className="text-base">{feat}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                
+                                <div className="p-8 pt-0 mt-auto">
+                                    <Button 
+                                        className={`w-full py-4 uppercase font-bold tracking-wider text-sm ${isRecommended ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-900 hover:bg-slate-800'}`}
+                                    >
+                                        Assinar Agora
+                                    </Button>
                                 </div>
                             </div>
-                            <div className="p-8 flex-1">
-                                <ul className="space-y-4">
-                                    {plan.features.map((feat, i) => (
-                                        <li key={i} className="flex items-center gap-3 text-slate-600">
-                                            <CheckCircle className="w-5 h-5 text-green-500 shrink-0" />
-                                            <span className="text-sm">{feat}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                            <div className="p-8 pt-0 mt-auto">
-                                <Button className={`w-full py-4 uppercase font-bold tracking-wider ${plan.recommended ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-900 hover:bg-slate-800'}`}>
-                                    Assinar Agora
-                                </Button>
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
         </div>
