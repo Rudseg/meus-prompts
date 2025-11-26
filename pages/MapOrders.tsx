@@ -160,7 +160,7 @@ const MapOrders: React.FC = () => {
   };
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col lg:flex-row gap-4">
+    <div className="h-full flex flex-col lg:flex-row gap-4">
       
       {/* Sidebar Controls */}
       <div className="w-full lg:w-80 flex flex-col gap-4">
@@ -224,7 +224,7 @@ const MapOrders: React.FC = () => {
       </div>
 
       {/* Map Area */}
-      <div className="flex-1 bg-gray-200 rounded-xl border border-gray-300 relative overflow-hidden shadow-inner group">
+      <div className="flex-1 bg-gray-200 rounded-xl border border-gray-300 relative overflow-hidden shadow-inner group h-[50vh] lg:h-auto">
         <div id="map" ref={mapRef} className="w-full h-full z-0" />
         
         {/* Legend Overlay */}
