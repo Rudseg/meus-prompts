@@ -2,7 +2,7 @@ import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 
-// Exportação mínima do layout do site
+// Website shell with minimal, reliable exports
 export const WebsiteLayout: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col">
@@ -30,7 +30,6 @@ export const WebsiteLayout: React.FC = () => {
   );
 };
 
-// Seção Home simplificada
 export const Home: React.FC = () => {
   const { websiteData } = useData();
   return (
@@ -52,7 +51,6 @@ export const Home: React.FC = () => {
   );
 };
 
-// Seção About simplificada
 export const About: React.FC = () => {
   const { websiteData } = useData();
   return (
@@ -68,7 +66,6 @@ export const About: React.FC = () => {
   );
 };
 
-// Seção Services simplificada
 export const Services: React.FC = () => {
   const { websiteData } = useData();
   return (
@@ -89,7 +86,6 @@ export const Services: React.FC = () => {
   );
 };
 
-// Seção Plans simplificada
 export const Plans: React.FC = () => {
   const { websiteData } = useData();
   const plans = websiteData?.plans ?? [];
@@ -120,7 +116,6 @@ export const Plans: React.FC = () => {
   );
 };
 
-// Seção Blog simplificada
 export const Blog: React.FC = () => {
   const { posts } = useData();
   return (
@@ -144,7 +139,6 @@ export const Blog: React.FC = () => {
   );
 };
 
-// Seção BlogPostView simplificada (placeholder)
 export const BlogPostView: React.FC = () => (
   <section className="py-8 bg-white">
     <div className="container mx-auto px-4">
